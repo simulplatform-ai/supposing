@@ -213,3 +213,15 @@ def test_a_short_rate_limit_is_waited_out_once(monkeypatch):
     assert waits == [4.0] and calls["n"] == 2
     assert exc.value.code == "rate_limited" and "400 seconds" in exc.value.message
 
+
+
+def test_timestamps_parse_on_every_supported_python():
+    from datetime import datetime, timezone
+
+    from supposing.cloud.models import _dt
+
+    want = datetime(2026, 11, 25, 10, 0, 0, 123450, tzinfo=timezone.utc)
+    assert _dt("2026-11-25T10:00:00.12345Z") == want  # 5 fraction digits and a Z: refused by 3.9 and 3.10 as is
+    assert _dt("2026-11-25T10:00:00.1234567+00:00") == datetime(2026, 11, 25, 10, 0, 0, 123456, tzinfo=timezone.utc)
+    assert _dt("2026-11-25T10:00:00Z") == datetime(2026, 11, 25, 10, tzinfo=timezone.utc)
+    assert _dt("not a date") is None and _dt(None) is None

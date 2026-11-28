@@ -12,6 +12,7 @@ and rejected, or a panel's scores or stages. Items without an outcome are ignore
 from __future__ import annotations
 
 import asyncio
+import math
 import random
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
@@ -39,6 +40,11 @@ def train_test_split(item_ids: Sequence[str], outcomes: Mapping[str, float], tes
           groups: Mapping[str, str] | None = None) -> Split:
     """Divide the items with an outcome into train and test, stratified by outcome.
 
+    Items are sorted by outcome and cut into strata of neighbouring outcomes, each with at least enough items
+    to put one on each side (five at the default ``test_share``); a stratum never splits an outcome level.
+    Binary or 1-5 outcomes are stratified by level; continuous outcomes, where every value differs, by rank.
+    Test takes ``test_share`` of each stratum, rounded so the total is ``test_share`` of all items.
+
     ``groups`` (item id to a key) keeps items that belong together, such as resubmissions, on one side; a
     group counts at its best outcome. Deterministic in its arguments.
     """
@@ -49,16 +55,41 @@ def train_test_split(item_ids: Sequence[str], outcomes: Mapping[str, float], tes
     by_level: dict[float, list[str]] = {}
     for key, members in units.items():
         by_level.setdefault(max(outcomes[m] for m in members), []).append(key)
+    share = min(1.0, max(0.0, float(test_share)))
+    side = min(share, 1 - share)
+    size = max(2, math.ceil(1 / side - 1e-9)) if side > 0 else 1
+    strata: list[list[str]] = [[]]
+    for level in sorted(by_level):
+        if len(strata[-1]) >= size:
+            strata.append([])
+        strata[-1].extend(sorted(by_level[level]))
+    if len(strata) > 1 and len(strata[-1]) < size:  # a short last stratum joins the one before
+        strata[-2].extend(strata.pop())
     rng = random.Random(seed)
     train: list[str] = []
     test: list[str] = []
-    for level in sorted(by_level):
-        keys = sorted(by_level[level])
+    seen = taken = 0
+    for keys in strata:
         rng.shuffle(keys)
-        n_test = round(test_share * len(keys))
+        seen += len(keys)
+        n_test = round(share * seen) - taken
+        taken += n_test
         for i, key in enumerate(keys):
             (test if i < n_test else train).extend(units[key])
     return Split(train=sorted(train), test=sorted(test))
+
+
+def check_split(split: Split, outcomes: Mapping[str, float], test_share: float, test_pairs: int) -> None:
+    """Raise ``ValueError``, saying what is wrong, when a side that will be judged has no pair of items with
+    different outcomes. ``tune`` calls it before any judge call."""
+    total = len(split.train) + len(split.test)
+    if len({outcomes[i] for i in split.train + split.test}) < 2:
+        raise ValueError("All %d items have the same outcome, so no pair has a better and a worse one." % total)
+    for name, ids, needed in (("train", split.train, True), ("test", split.test, test_pairs > 0)):
+        if needed and len({outcomes[i] for i in ids}) < 2:
+            what = "no items" if not ids else "1 item" if len(ids) == 1 else "%d items, all with one outcome" % len(ids)
+            raise ValueError("The %s split got %s of %d, so it has no pair to judge. Change test_share (now %s) "
+                             "or give more items." % (name, what, total, test_share))
 
 
 def _interval(values: np.ndarray) -> tuple[float, float]:
@@ -75,9 +106,19 @@ def _auc(rank: np.ndarray, y: np.ndarray) -> float | None:
     return float(above[better].mean())
 
 
-def _top_k(rank: np.ndarray, y: np.ndarray) -> tuple[int, float]:
-    """k is the number of items at the best outcome; the share of them the ranking puts in its top k."""
+def _best(y: np.ndarray) -> np.ndarray:
+    """The items counted as the best: those at the best outcome, or, when only one item has it (continuous
+    outcomes), the best fifth by outcome (at least two)."""
     best = y == y.max()
+    if best.sum() < 2 and len(y) > 2:
+        cut = np.sort(y)[::-1][max(2, round(0.2 * len(y))) - 1]
+        best = y >= cut
+    return best
+
+
+def _top_k(rank: np.ndarray, y: np.ndarray) -> tuple[int, float]:
+    """k is the number of best items (``_best``); the share of them the ranking puts in its top k."""
+    best = _best(y)
     k = int(best.sum())
     picked = np.argsort(rank, kind="stable")[:k]
     return k, float(best[picked].mean())
@@ -89,7 +130,7 @@ def backtest(leaderboard: Sequence[Mapping[str, Any]], outcomes: Mapping[str, fl
 
     Returns ``n`` (items with an outcome), ``auc`` (the chance that an item with a better outcome is ranked
     above one with a worse outcome; 0.5 is chance), ``top_k`` (items at the best outcome, such as the number
-    selected), ``top_k_share`` (the share of them in the ranking's top ``top_k``; chance is ``chance_top_k``),
+    selected; with continuous outcomes, where one item holds the best value, the best fifth by outcome), ``top_k_share`` (the share of them in the ranking's top ``top_k``; chance is ``chance_top_k``),
     90% intervals ``auc_lo``/``auc_hi`` and ``top_k_lo``/``top_k_hi`` from a bootstrap over items, and
     ``line``, one plain sentence. The intervals are for the sample of decisions; they leave out the
     ranking's own uncertainty. Raises ``ValueError`` with fewer than two outcome levels among ranked items.
@@ -134,9 +175,10 @@ class TuneCall:
     item_a: str  # shown first
     item_b: str
     better: str  # the item with the better outcome
-    winner_item: str | None = None  # None if the call failed
+    winner_item: str | None = None  # None if the call failed or was a tie
     reasoning: str = ""
     cost_usd: float = 0.0
+    tie: bool = False  # the judge named no winner, even when asked again to choose: counts as half right
 
 
 @dataclass
@@ -191,8 +233,9 @@ async def _judge_all(provider: Provider, rubric: str | Rubric, pairs: list[tuple
                         raise
                     continue
                 call.cost_usd += verdict.completion.cost_usd or 0.0
-                if verdict.winner:
-                    call.winner_item = a if verdict.winner == "A" else b
+                if verdict.winner in ("A", "B", "tie"):
+                    call.tie = verdict.winner == "tie"
+                    call.winner_item = None if call.tie else a if verdict.winner == "A" else b
                     call.reasoning = verdict.reasoning
                     break
         return call
@@ -201,8 +244,9 @@ async def _judge_all(provider: Provider, rubric: str | Rubric, pairs: list[tuple
 
 
 def _hits(calls: list[TuneCall]) -> np.ndarray:
-    """1 where the judge picked the better outcome, 0 where not, NaN where the call failed."""
-    return np.array([np.nan if c.winner_item is None else float(c.winner_item == c.better) for c in calls])
+    """1 where the judge picked the better outcome, 0 where not, 0.5 for a tie, NaN where the call failed."""
+    return np.array([0.5 if c.tie else np.nan if c.winner_item is None else float(c.winner_item == c.better)
+                     for c in calls])
 
 
 def _item_weights(pairs: list[tuple[str, str]], rng: np.random.Generator) -> np.ndarray:
@@ -225,7 +269,10 @@ def _boot_mean(values: np.ndarray, weights: np.ndarray) -> np.ndarray:
     w = weights[:, ok]
     total = w.sum(axis=1)
     keep = total > 0
-    return (w[keep] @ values[ok]) / total[keep]
+    # numpy 2.0 to 2.2 on macOS (Accelerate) warns of overflow in matmul on finite inputs; nothing here can overflow
+    with np.errstate(over="ignore", divide="ignore", invalid="ignore"):
+        product = w[keep] @ values[ok]
+    return product / total[keep]
 
 
 def _agreement(hits: np.ndarray, weights: np.ndarray) -> dict[str, Any]:
@@ -268,9 +315,8 @@ async def tune(items: Sequence[Item], outcomes: Mapping[str, float], rubrics: Se
     rng = np.random.default_rng(seed)
     alpha = 0.05 / max(1, len(rubrics) - 1)
 
+    check_split(sp, outcomes, test_share, test_pairs)
     train = decided_pairs(sp.train, outcomes, train_pairs, seed)
-    if not train:
-        raise ValueError("The train items need at least two different outcomes.")
     calls: list[TuneCall] = []
     hits = []
     for i, rubric in enumerate(rubrics):
@@ -286,7 +332,7 @@ async def tune(items: Sequence[Item], outcomes: Mapping[str, float], rubrics: Se
     better = [r for r in rows[1:] if r["gain_lo"] is not None and r["gain_lo"] > 0]
     chosen = max(better, key=lambda r: r["gain"])["candidate"] if better else 0
 
-    test = decided_pairs(sp.test, outcomes, test_pairs, seed + 1)
+    test = decided_pairs(sp.test, outcomes, test_pairs, seed + 1)  # checked before any call: not empty
     test_result: dict[str, Any] = {"pairs": len(test)}
     if test:
         base_calls = await _judge_all(provider, rubrics[0], test, text, outcomes, "test", 0, max_chars,

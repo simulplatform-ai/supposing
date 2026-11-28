@@ -1,0 +1,656 @@
+{
+ "tests": 300,
+ "headlines": 1499,
+ "significant_pairs": 1188,
+ "chance": {
+  "pairwise": 0.5,
+  "top_pick": 0.2098,
+  "spearman": 0.0
+ },
+ "calls": {
+  "haiku": {
+   "pairwise_verdicts": 5672,
+   "score_alone": 1499,
+   "list": 300,
+   "failures": {
+    "pairwise_given_up": 0,
+    "pairwise_attempts": 5672,
+    "pairwise_run_errors": {},
+    "alone_unreadable": [],
+    "list_unreadable": []
+   }
+  },
+  "opus": {
+   "pairwise_verdicts": 5672,
+   "score_alone": 1499,
+   "list": 300,
+   "failures": {
+    "pairwise_given_up": 0,
+    "pairwise_attempts": 5672,
+    "pairwise_run_errors": {},
+    "alone_unreadable": [],
+    "list_unreadable": []
+   }
+  }
+ },
+ "methods": {
+  "haiku engine": {
+   "pairwise": {
+    "point": 0.6633,
+    "ci90": [
+     0.6298,
+     0.694
+    ]
+   },
+   "top_pick": {
+    "point": 0.305,
+    "ci90": [
+     0.265,
+     0.3483
+    ]
+   },
+   "spearman": {
+    "point": 0.2225,
+    "ci90": [
+     0.1748,
+     0.2706
+    ]
+   }
+  },
+  "haiku alone": {
+   "pairwise": {
+    "point": 0.6128,
+    "ci90": [
+     0.5817,
+     0.6424
+    ]
+   },
+   "top_pick": {
+    "point": 0.2559,
+    "ci90": [
+     0.2251,
+     0.2847
+    ]
+   },
+   "spearman": {
+    "point": 0.177,
+    "ci90": [
+     0.1307,
+     0.2221
+    ]
+   }
+  },
+  "haiku list": {
+   "pairwise": {
+    "point": 0.6338,
+    "ci90": [
+     0.5956,
+     0.6669
+    ]
+   },
+   "top_pick": {
+    "point": 0.3267,
+    "ci90": [
+     0.2833,
+     0.37
+    ]
+   },
+   "spearman": {
+    "point": 0.1996,
+    "ci90": [
+     0.1462,
+     0.2473
+    ]
+   }
+  },
+  "opus engine": {
+   "pairwise": {
+    "point": 0.7727,
+    "ci90": [
+     0.7477,
+     0.7992
+    ]
+   },
+   "top_pick": {
+    "point": 0.4033,
+    "ci90": [
+     0.3583,
+     0.4483
+    ]
+   },
+   "spearman": {
+    "point": 0.3938,
+    "ci90": [
+     0.3547,
+     0.4374
+    ]
+   }
+  },
+  "opus alone": {
+   "pairwise": {
+    "point": 0.7092,
+    "ci90": [
+     0.6823,
+     0.7371
+    ]
+   },
+   "top_pick": {
+    "point": 0.368,
+    "ci90": [
+     0.3368,
+     0.4004
+    ]
+   },
+   "spearman": {
+    "point": 0.336,
+    "ci90": [
+     0.2941,
+     0.381
+    ]
+   }
+  },
+  "opus list": {
+   "pairwise": {
+    "point": 0.7542,
+    "ci90": [
+     0.722,
+     0.7811
+    ]
+   },
+   "top_pick": {
+    "point": 0.4067,
+    "ci90": [
+     0.36,
+     0.4533
+    ]
+   },
+   "spearman": {
+    "point": 0.3565,
+    "ci90": [
+     0.3105,
+     0.4009
+    ]
+   }
+  },
+  "longer first": {
+   "pairwise": {
+    "point": 0.5543,
+    "ci90": [
+     0.5162,
+     0.5916
+    ]
+   },
+   "top_pick": {
+    "point": 0.2094,
+    "ci90": [
+     0.1739,
+     0.2489
+    ]
+   },
+   "spearman": {
+    "point": 0.0528,
+    "ci90": [
+     -0.0025,
+     0.1059
+    ]
+   }
+  },
+  "earlier in the archive file first": {
+   "pairwise": {
+    "point": 0.5985,
+    "ci90": [
+     0.562,
+     0.6357
+    ]
+   },
+   "top_pick": {
+    "point": 0.2833,
+    "ci90": [
+     0.24,
+     0.3267
+    ]
+   },
+   "spearman": {
+    "point": 0.1273,
+    "ci90": [
+     0.0723,
+     0.1828
+    ]
+   }
+  }
+ },
+ "hypotheses": {
+  "H1 haiku: engine - alone": {
+   "diff": 0.0505,
+   "ci90": [
+    0.0241,
+    0.0765
+   ],
+   "share_above_0": 1.0,
+   "ci98": [
+    0.0126,
+    0.0873
+   ],
+   "holds_at_98": true,
+   "held": true,
+   "role": "secondary"
+  },
+  "H1 opus: engine - alone": {
+   "diff": 0.0636,
+   "ci90": [
+    0.0401,
+    0.0904
+   ],
+   "share_above_0": 1.0,
+   "ci98": [
+    0.0312,
+    0.1012
+   ],
+   "holds_at_98": true,
+   "held": true,
+   "role": "primary"
+  },
+  "H2: opus engine - haiku engine": {
+   "diff": 0.1094,
+   "ci90": [
+    0.0838,
+    0.1386
+   ],
+   "share_above_0": 1.0,
+   "ci98": [
+    0.0717,
+    0.1484
+   ],
+   "holds_at_98": true,
+   "held": true,
+   "role": "primary"
+  },
+  "H3 haiku: engine - list": {
+   "diff": 0.0295,
+   "ci90": [
+    0.0025,
+    0.0606
+   ],
+   "share_above_0": 0.96,
+   "ci98": [
+    -0.0091,
+    0.0716
+   ],
+   "holds_at_98": false,
+   "held": true,
+   "role": "secondary"
+  },
+  "H3 opus: engine - list": {
+   "diff": 0.0185,
+   "ci90": [
+    -0.0017,
+    0.0418
+   ],
+   "share_above_0": 0.931,
+   "ci98": [
+    -0.0131,
+    0.0495
+   ],
+   "holds_at_98": false,
+   "held": false,
+   "role": "secondary"
+  }
+ },
+ "descriptive_differences_not_claims": {
+  "opus alone - haiku alone": {
+   "diff": 0.0964,
+   "ci90": [
+    0.068,
+    0.1237
+   ],
+   "share_above_0": 1.0
+  },
+  "opus list - haiku list": {
+   "diff": 0.1204,
+   "ci90": [
+    0.0889,
+    0.1501
+   ],
+   "share_above_0": 1.0
+  },
+  "haiku list - alone": {
+   "diff": 0.021,
+   "ci90": [
+    -0.011,
+    0.0518
+   ],
+   "share_above_0": 0.852
+  },
+  "haiku engine - longer first": {
+   "diff": 0.109,
+   "ci90": [
+    0.0643,
+    0.1534
+   ],
+   "share_above_0": 1.0
+  },
+  "opus list - alone": {
+   "diff": 0.045,
+   "ci90": [
+    0.0176,
+    0.0709
+   ],
+   "share_above_0": 0.995
+  },
+  "opus engine - longer first": {
+   "diff": 0.2184,
+   "ci90": [
+    0.1794,
+    0.2581
+   ],
+   "share_above_0": 1.0
+  }
+ },
+ "memorisation": {
+  "probe": {
+   "haiku": {
+    "asked": 300,
+    "names_upworthy": 8,
+    "claims_recognition": 0
+   },
+   "opus": {
+    "asked": 300,
+    "names_upworthy": 130,
+    "claims_recognition": 2
+   }
+  },
+  "split_by_named_upworthy": {
+   "haiku": {
+    "named": {
+     "pairs": 15,
+     "engine": {
+      "point": 0.8667,
+      "ci90": [
+       0.6429,
+       1.0
+      ]
+     },
+     "alone": {
+      "point": 0.4667,
+      "ci90": [
+       0.2857,
+       0.6667
+      ]
+     },
+     "list": {
+      "point": 0.8667,
+      "ci90": [
+       0.6429,
+       1.0
+      ]
+     }
+    },
+    "not named": {
+     "pairs": 403,
+     "engine": {
+      "point": 0.6613,
+      "ci90": [
+       0.6171,
+       0.7057
+      ]
+     },
+     "alone": {
+      "point": 0.6538,
+      "ci90": [
+       0.615,
+       0.6929
+      ]
+     },
+     "list": {
+      "point": 0.6303,
+      "ci90": [
+       0.581,
+       0.6785
+      ]
+     }
+    },
+    "named - not named, engine": {
+     "diff": 0.2054,
+     "ci90": [
+      -0.0219,
+      0.3501
+     ]
+    },
+    "named - not named, alone": {
+     "diff": -0.1872,
+     "ci90": [
+      -0.3745,
+      0.0094
+     ]
+    },
+    "named - not named, list": {
+     "diff": 0.2364,
+     "ci90": [
+      0.0167,
+      0.3808
+     ]
+    }
+   },
+   "opus": {
+    "named": {
+     "pairs": 196,
+     "engine": {
+      "point": 0.8036,
+      "ci90": [
+       0.7589,
+       0.8492
+      ]
+     },
+     "alone": {
+      "point": 0.7194,
+      "ci90": [
+       0.6778,
+       0.7644
+      ]
+     },
+     "list": {
+      "point": 0.7347,
+      "ci90": [
+       0.6723,
+       0.7927
+      ]
+     }
+    },
+    "not named": {
+     "pairs": 222,
+     "engine": {
+      "point": 0.7995,
+      "ci90": [
+       0.7512,
+       0.8471
+      ]
+     },
+     "alone": {
+      "point": 0.7365,
+      "ci90": [
+       0.687,
+       0.7847
+      ]
+     },
+     "list": {
+      "point": 0.7523,
+      "ci90": [
+       0.6943,
+       0.809
+      ]
+     }
+    },
+    "named - not named, engine": {
+     "diff": 0.004,
+     "ci90": [
+      -0.0615,
+      0.0675
+     ]
+    },
+    "named - not named, alone": {
+     "diff": -0.0171,
+     "ci90": [
+      -0.0812,
+      0.0453
+     ]
+    },
+    "named - not named, list": {
+     "diff": -0.0176,
+     "ci90": [
+      -0.1001,
+      0.0658
+     ]
+    }
+   }
+  },
+  "split_by_date": {
+   "haiku": {
+    "before 2014-07-01": {
+     "tests": 106,
+     "pairs": 405,
+     "engine": {
+      "point": 0.6173,
+      "ci90": [
+       0.5535,
+       0.6699
+      ]
+     },
+     "alone": {
+      "point": 0.6173,
+      "ci90": [
+       0.5633,
+       0.6651
+      ]
+     },
+     "list": {
+      "point": 0.6025,
+      "ci90": [
+       0.5349,
+       0.6614
+      ]
+     }
+    },
+    "from 2014-07-01": {
+     "tests": 194,
+     "pairs": 783,
+     "engine": {
+      "point": 0.6871,
+      "ci90": [
+       0.6432,
+       0.7301
+      ]
+     },
+     "alone": {
+      "point": 0.6105,
+      "ci90": [
+       0.5718,
+       0.6512
+      ]
+     },
+     "list": {
+      "point": 0.6501,
+      "ci90": [
+       0.6082,
+       0.6912
+      ]
+     }
+    },
+    "later - earlier, engine": {
+     "diff": 0.0698,
+     "ci90": [
+      -0.001,
+      0.1496
+     ]
+    },
+    "later - earlier, alone": {
+     "diff": -0.0068,
+     "ci90": [
+      -0.0719,
+      0.0645
+     ]
+    },
+    "later - earlier, list": {
+     "diff": 0.0476,
+     "ci90": [
+      -0.0289,
+      0.1299
+     ]
+    }
+   },
+   "opus": {
+    "before 2014-07-01": {
+     "tests": 106,
+     "pairs": 405,
+     "engine": {
+      "point": 0.7926,
+      "ci90": [
+       0.7448,
+       0.8337
+      ]
+     },
+     "alone": {
+      "point": 0.7148,
+      "ci90": [
+       0.6655,
+       0.7617
+      ]
+     },
+     "list": {
+      "point": 0.7432,
+      "ci90": [
+       0.6863,
+       0.792
+      ]
+     }
+    },
+    "from 2014-07-01": {
+     "tests": 194,
+     "pairs": 783,
+     "engine": {
+      "point": 0.7625,
+      "ci90": [
+       0.7252,
+       0.7966
+      ]
+     },
+     "alone": {
+      "point": 0.7063,
+      "ci90": [
+       0.6701,
+       0.7416
+      ]
+     },
+     "list": {
+      "point": 0.7599,
+      "ci90": [
+       0.7211,
+       0.7952
+      ]
+     }
+    },
+    "later - earlier, engine": {
+     "diff": -0.0301,
+     "ci90": [
+      -0.086,
+      0.0275
+     ]
+    },
+    "later - earlier, alone": {
+     "diff": -0.0086,
+     "ci90": [
+      -0.0691,
+      0.053
+     ]
+    },
+    "later - earlier, list": {
+     "diff": 0.0167,
+     "ci90": [
+      -0.0458,
+      0.0837
+     ]
+    }
+   }
+  }
+ },
+ "mode": "real"
+}

@@ -6,6 +6,8 @@ Anything that turns a system prompt and a user prompt into text can judge: a mod
 a rules engine, or a human in a loop. This one prefers the shorter text, and answers in the JSON shape the
 judge prompt asks for.
 """
+from __future__ import annotations
+
 import json
 import re
 

@@ -242,7 +242,7 @@ def rank(args: argparse.Namespace) -> int:
     titles = {it.id: it.title for it in items}
     board = [{**e, "title": titles.get(e["item_id"], e["item_id"])} for e in ranking.leaderboard]
     body = {"leaderboard": board, "diagnostics": ranking.diagnostics, "interval": ranking.interval,
-            "n_bootstrap": ranking.n_bootstrap, "groups": ranking.groups}
+            "n_draws": ranking.n_draws, "n_bootstrap": ranking.n_bootstrap, "groups": ranking.groups}
     results = {"run_id": None, "type": "ranking", "final": True, "summary": ranking.summary, "ranking": body}
     run = {"id": None, "type": "ranking", "status": "done", "judge": judge,
            "ranking": {"rubric": rubric_text(args.rubric), **options}, "note": ranking.note,

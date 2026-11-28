@@ -97,7 +97,7 @@ def _run_flags(p: argparse.ArgumentParser, sample_ok: bool = False) -> None:
     p.add_argument("--max-cost", type=float, metavar="USD", help="hard spend cap: no judge call starts that could take the cost past USD")
     p.add_argument("--max-calls", type=int, metavar="N", help="hard cap on judge calls, for any judge, priced or not "
                    "(claude_cli, a local model): no call starts past N, and the run says the cap ended it")
-    p.add_argument("--seed", type=int, help="pairing and the resampling behind the ranges follow this number "
+    p.add_argument("--seed", type=int, help="pairing and the sampling behind the ranges follow this number "
                    "(default 0); same seed, same data and same verdicts give the same run")
     p.add_argument("-y", "--yes", action="store_true", help="start without asking, even if it costs money")
     p.add_argument("--dry-run", action="store_true", help="show the estimate and stop")
@@ -182,13 +182,15 @@ def build_parser() -> argparse.ArgumentParser:
     r = add("results", cloud.results, "print a run's results: the verdict, then the leaderboard")
     r.add_argument("run_id")
     # `supposing billing` alone shows the balance; its subcommands do the rest.
-    bl = add("billing", billing.show, "credit balance, ledger and top-ups").add_subparsers(
+    bl = add("billing", billing.show, "plan, usage against its limits, credit balance, ledger and top-ups").add_subparsers(
         dest="sub", required=False, metavar="command")
     r = add("ledger", billing.ledger, "every credit movement, newest first", bl)
     r.add_argument("--limit", type=int, default=30)
     r = add("topup", billing.topup, "print a payment page for adding credit (nothing is charged until you pay)", bl)
     r.add_argument("amount", type=billing.check_amount, help="whole US dollars, e.g. 10")
-    add("portal", billing.portal, "print a link to receipts and payment details", bl)
+    add("portal", billing.portal, "print a link to receipts, payment details and managing the Subscription", bl)
+    add("subscribe", billing.subscribe, "print a payment page for the Subscription (nothing is charged until you pay)",
+        bl)
     r = add("models", cloud.models, "the judges to pick from: quick, balanced, thorough, then any OpenRouter model")
     r.add_argument("--dataset", dest="dataset_id", help="price each judge for a run on this dataset")
     r.add_argument("--search", metavar="WORDS", help="only models whose id or name has these words")
@@ -233,8 +235,14 @@ def _telemetry(args: argparse.Namespace) -> int:
     return OK
 
 
+MCP_MIN_PYTHON = (3, 10)  # the mcp SDK's floor; the rest of the package runs on 3.9
+
+
 def _mcp(args: argparse.Namespace) -> int:
     """Start the stdio MCP server: cloud tools when an API key resolves, the local engine otherwise."""
+    if sys.version_info < MCP_MIN_PYTHON:
+        raise CliError("The MCP server needs Python %d.%d or later (this is %d.%d); run: uvx --python 3.12 'supposing[mcp]' mcp"
+                       % (*MCP_MIN_PYTHON, *sys.version_info[:2]), code="python_too_old", exit_code=USAGE)
     try:
         from ..mcp_server import main as mcp_main  # type: ignore[import-not-found]
     except ImportError as exc:

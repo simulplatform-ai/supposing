@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from supposing import present, rank
 
 
@@ -29,6 +31,12 @@ def test_run_line_and_errors():
     assert "code: run_not_found" in present.error_text("run_not_found", "No such run")
     assert present.error_text("invalid_request", "bad", details=[{"field": "top", "message": "too big"}]) == (
         "Invalid arguments: top: too big. (code: invalid_request) Fix those arguments and call again.")
+
+
+def test_estimate_line_under_token_pricing():
+    line = present.estimate_line({"n_items": 10, "max_calls": 160, "est_cost_usd": 1.9, "est_cost_usd_expected": 0.95,
+                                  "billed": True, "pricing": "tokens", "usage_fee_pct": 0.06})
+    assert line == "10 items, 160 judge calls, about $0.95, at most $1.90 of credit with retries (model price + 6%)"
 
 
 def test_estimate_line():

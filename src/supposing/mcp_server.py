@@ -26,9 +26,9 @@ import time
 import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from pathlib import Path
-from typing import Annotated, Any, Literal, Protocol
+from typing import Annotated, Any, Literal, Optional, Protocol, TypeVar
 from uuid import UUID
 
 import anyio
@@ -46,8 +46,10 @@ from .report import summarize
 from .runner import RunError, run_ranking
 from .store import MemoryStore
 
+T = TypeVar("T")
+UTC = timezone.utc
+
 MAX_OPTIONS = 8
-ROUND_ROBIN = {"rounds": 1, "pairing": "round_robin"}
 MAX_OPTION_CHARS = 20_000
 POLL_SECONDS = 0.5
 DONE = ("done", "failed", "canceled")
@@ -89,7 +91,7 @@ class RunSpec:
     max_cost_usd: float | None = None
     options: dict[str, Any] = field(default_factory=dict)  # the ranking's own: rounds, goal, top_n, ...
     ephemeral: bool = False  # a one-off: kept out of the web app's lists
-    context: str | None = None  # a brief every comparison sees (local engine only, for now)
+    context: str | None = None  # a brief every comparison sees
     examples: list[dict[str, Any]] | None = None  # past judgements: {a, b, winner, why?}
 
 
@@ -106,6 +108,7 @@ class Backend(Protocol):
     async def cancel_run(self, run_id: str) -> dict[str, Any]: ...
     async def results(self, run_id: str) -> dict[str, Any]: ...
     async def open_sample(self, sample_id: str) -> dict[str, Any] | None: ...
+    async def comparisons(self, run_id: str) -> list[dict[str, Any]]: ...
 
 
 # --- cloud: the Supposing API through supposing.cloud ----------------------------------------------------------
@@ -115,7 +118,7 @@ class CloudBackend:
     def __init__(self, client: AsyncClient):
         self.c = client
 
-    async def _do[T](self, aw: Awaitable[T]) -> T:
+    async def _do(self, aw: Awaitable[T]) -> T:
         try:
             return await aw
         except CloudError as exc:
@@ -123,7 +126,9 @@ class CloudBackend:
 
     @staticmethod
     def _kw(spec: RunSpec) -> dict[str, Any]:
-        return {"name": spec.name, "judge": spec.judge, "max_cost_usd": spec.max_cost_usd, "ephemeral": spec.ephemeral, **spec.options}
+        told = {k: v for k, v in (("context", spec.context), ("examples", spec.examples)) if v}
+        return {"name": spec.name, "judge": spec.judge, "max_cost_usd": spec.max_cost_usd, "ephemeral": spec.ephemeral,
+                **spec.options, **told}
 
     async def create_dataset(self, name: str, items: list[dict[str, str]], ephemeral: bool = False
                              ) -> dict[str, Any]:
@@ -134,11 +139,9 @@ class CloudBackend:
         return {**ds.raw, "skipped": ds.skipped}
 
     async def estimate(self, spec: RunSpec) -> dict[str, Any]:
-        _local_only(spec)
         return (await self._do(self.c.runs.estimate(spec.dataset_id, spec.rubric, **self._kw(spec)))).raw
 
     async def create_run(self, spec: RunSpec) -> dict[str, Any]:
-        _local_only(spec)
         return (await self._do(self.c.runs.create(spec.dataset_id, spec.rubric, **self._kw(spec)))).raw
 
     async def get_run(self, run_id: str) -> dict[str, Any]:
@@ -153,12 +156,9 @@ class CloudBackend:
     async def open_sample(self, sample_id: str) -> dict[str, Any] | None:
         return (await self._do(self.c.open_sample(sample_id))).raw
 
-
-def _local_only(spec: RunSpec) -> None:
-    if spec.context or spec.examples:
-        raise BackendError("unsupported", "context and examples work with the local engine for now; the cloud "
-                           "doesn't take them yet.", "Restart the server with `supposing mcp --local`, or put the "
-                           "brief in the rubric.")
+    async def comparisons(self, run_id: str) -> list[dict[str, Any]]:
+        page = await self._do(self.c.runs.comparisons(run_id, status="done", limit=200))
+        return [c.raw for c in page.data]
 
 
 # --- local: the engine, in this process ---------------------------------------------------------------------
@@ -318,6 +318,11 @@ class LocalBackend:
     async def open_sample(self, sample_id: str) -> dict[str, Any] | None:
         return None  # no stored rankings on this machine: the sample is ranked with your judge
 
+    async def comparisons(self, run_id: str) -> list[dict[str, Any]]:
+        run = self._run(run_id)
+        return [{"item_a": c.item_a, "item_b": c.item_b, "winner_item": c.winner_item}
+                for c in run.store.load(run.id) if c.status == "done"]
+
     async def results(self, run_id: str) -> dict[str, Any]:
         run = self._run(run_id)
         cfg = run.cfg
@@ -347,25 +352,23 @@ class Item(BaseModel):
 Rubric = Annotated[str, Field(min_length=1, max_length=20000, description=(
     "What makes one text better than another, in a sentence or short paragraph. Say what to ignore too, "
     "e.g. 'Which is clearest to a new user? Ignore length.'"))]
-JudgeArg = Annotated[str | None, Field(description="The judge: " + JUDGE_HELP)]
+JudgeArg = Annotated[Optional[str], Field(description="The judge: " + JUDGE_HELP)]
 BothOrders = Annotated[bool, Field(description=(
     "Judge every pair twice, once in each order. Twice the cost; adds the order check."))]
-RubricOrSample = Annotated[str | None, Field(min_length=1, max_length=20000, description=(
+RubricOrSample = Annotated[Optional[str], Field(min_length=1, max_length=20000, description=(
     "What makes one text better than another, in a sentence or short paragraph. Say what to ignore too, "
     "e.g. 'Which is clearest to a new user? Ignore length.' Required unless you pass sample."))]
 class ExampleArg(BaseModel):
-    a: str = Field(min_length=1, description="The first text.")
-    b: str = Field(min_length=1, description="The second text.")
+    a: str = Field(min_length=1, max_length=8000, description="The first text.")
+    b: str = Field(min_length=1, max_length=8000, description="The second text.")
     winner: Literal["A", "B"] = Field(description="Which one a person preferred.")
-    why: str | None = Field(default=None, description="Why, in a sentence.")
+    why: str | None = Field(default=None, max_length=2000, description="Why, in a sentence.")
 
 
-ContextArg = Annotated[str | None, Field(max_length=20000, description=(
-    "A brief every comparison sees after the rubric: the audience, the situation, what was asked. On this "
-    "machine's engine only, for now."))]
-ExamplesArg = Annotated[list[ExampleArg] | None, Field(max_length=50, description=(
-    "Past judgements for the judge to follow, as {a, b, winner: 'A' or 'B', why}. On this machine's engine only, "
-    "for now."))]
+ContextArg = Annotated[Optional[str], Field(max_length=20000, description=(
+    "A brief every comparison sees after the rubric: the audience, the situation, what was asked."))]
+ExamplesArg = Annotated[Optional[list[ExampleArg]], Field(max_length=20, description=(
+    "Up to 20 past judgements for the judge to follow, as {a, b, winner: 'A' or 'B', why}."))]
 RunId = Annotated[UUID, Field(description="The run_id returned by rank_documents or compare_options.")]
 
 
@@ -422,7 +425,7 @@ def build_server(backend: Backend) -> MCPServer:
     mcp = MCPServer("supposing", title="Supposing", version=__version__, instructions=INSTRUCTIONS + (
         "\n\nThis server runs in %s mode." % backend.mode), website_url="https://supposing.app", subscriptions=False)
 
-    async def call[T](aw: Awaitable[T]) -> T:
+    async def call(aw: Awaitable[T]) -> T:
         try:
             return await aw
         except BackendError as exc:
@@ -477,7 +480,8 @@ def build_server(backend: Backend) -> MCPServer:
         if sum(x is not None for x in (items, folder, dataset_id, sample)) != 1:
             raise ToolError("Pass exactly one of items (a list of {title, text}), folder, dataset_id or sample.")
         skipped: list[Any] = []
-        if sample is not None and judge is None and rubric is None and backend.mode == "cloud":
+        if sample is not None and judge is None and rubric is None and not (context or examples) \
+                and backend.mode == "cloud":
             s = _sample(sample)
             if estimate_only:
                 return result("Free: the %s sample's stored ranking opens at once, with no judge calls. Call "
@@ -559,24 +563,33 @@ def build_server(backend: Backend) -> MCPServer:
         both_orders: BothOrders = False,
         context: ContextArg = None,
         examples: ExamplesArg = None,
+        estimate_only: Annotated[bool, Field(description=(
+            "Return the number of judge calls and the cost without judging anything."))] = False,
         wait_seconds: Annotated[int, Field(ge=0, le=300, description=(
             "How long to wait for the answer before handing back a run_id to poll. Keep it under your client's "
             "tool timeout."))] = 45,
     ) -> CallToolResult:
         """Pick the best of 2 to 8 short options (drafts, prompts, names, answers) and wait for the answer.
 
-        Every option meets every other once: n x (n-1) / 2 judge calls (4 options: 6 calls, 8 options: 28;
-        twice that with both_orders), a few cents with the default quick judge. It usually answers in 10 to 60 seconds. If it
+        Every option meets every other in both orders. For 2 to 4 options each pair is judged 8 times and a winner
+        is named only if the judge preferred it in at least 7 of 8 calls against every other option; otherwise
+        the answer says no clear winner, with the closest record. 2 options make 8 judge calls, 3 make 24, 4 make
+        48, 8 make 56: a few cents with the default quick judge. It usually answers in 10 to 60 seconds. If it
         is not finished within wait_seconds you get a run_id and a provisional ranking: call get_results later.
-        Options are named "option 1", "option 2", ... in the order given.
+        Options are named "option 1", "option 2", ... in the order given. 5 to 8 options make one round in both
+        orders and are answered from the ranking's ranges. Pass estimate_only=true to see the calls and cost first.
         """
         n = len(options)
         # A one-off: ephemeral keeps it out of the web app's lists. Every pair is judged in one round.
         ds = await call(backend.create_dataset("compare_options %s" % _now(), [
             {"title": "option %d" % (i + 1), "text": text} for i, text in enumerate(options)], ephemeral=True))
-        spec = _spec(ds["id"], rubric, "compare_options %s" % _now(), judge, {**ROUND_ROBIN, "both_orders": both_orders})
+        spec = _spec(ds["id"], rubric, "compare_options %s" % _now(), judge, present.compare_settings(n, both_orders))
         spec.context, spec.examples = context, _examples(examples)
         spec.ephemeral = True
+        if estimate_only:
+            est = await call(backend.estimate(spec))
+            return result("Estimate: %s. Nothing was judged; call compare_options again with estimate_only=false to "
+                          "run it." % present.estimate_line(est), {"estimate": est})
         run = await call(backend.create_run(spec))
         texts = {str(item["id"]): text for item, text in zip(ds["items"], options, strict=True)}
         try:
@@ -590,6 +603,11 @@ def build_server(backend: Backend) -> MCPServer:
         if run["status"] == "failed":
             return result(present.run_line(run), data)
         board = data[data["type"]]["leaderboard"]
+        if board and n <= present.COMPARE_SMALL:  # a winner from head-to-head counts, not the ranges
+            titles = {str(item["id"]): "option %d" % (i + 1) for i, item in enumerate(ds["items"])}
+            h2h = present.head_to_head(await call(backend.comparisons(run["id"])), titles)
+            data.update(winner=h2h["winner"], head_to_head=h2h["records"])
+            return result(h2h["line"], data, h2h["line"] + ("" if data.get("final") else " Provisional: " + text))
         if board:  # the summary may not name it when options are close; the agent asked which is best
             top = board[0]
             text += ' Top option: "%s" (rank %d-%d of %d).' % (top["title"], top["rank_lo"], top["rank_hi"], n)

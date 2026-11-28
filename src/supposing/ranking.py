@@ -14,7 +14,6 @@ from typing import Any, Literal
 from . import rating, report, scheduler
 
 WARMUP_ROUNDS = 3  # top-N runs rank everything this long before narrowing
-PLAN_BOOTSTRAP = 100  # resamples behind each top-N planning decision: steps of 1% in the chance of a place
 SETTLED = 0.05  # top-N: an item is settled in (out) when its chance of a top-N place is >= 95% (<= 5%)
 MAX_ATTEMPTS = 3  # a comparison that fails this often is given up on
 MAX_CATCH_UP = 200  # catch-up rounds after the planned ones, at most: a guard, never reached in practice
@@ -48,7 +47,7 @@ class RankConfig:
       do not report a price (``claude_cli``) cannot be capped.
     - ``max_calls``: a hard cap on judge calls, for any judge, priced or not (``claude_cli``, a local model).
       No call starts past it, and the run's note says when the cap ended it. None means no cap.
-    - ``seed``: pairing and the bootstrap are deterministic given the seed.
+    - ``seed``: pairing and the sample behind the ranges are deterministic given the seed.
     """
 
     rounds: int = 8  # opponents per item
@@ -126,7 +125,8 @@ class Comparison:
     """One judge call: ``item_a`` is shown first, ``item_b`` second.
 
     ``plan_round`` creates comparisons as ``pending``; ``apply_verdict`` and ``apply_error`` move them to
-    ``done`` (with ``winner_item``) or, after ``MAX_ATTEMPTS`` tries, to ``failed``. The two orders of one
+    ``done`` (with ``winner_item``, or ``tie=True`` when the judge named no winner even after the forced-choice
+    nudge; a tie counts half a win to each item) or, after ``MAX_ATTEMPTS`` tries, to ``failed``. The two orders of one
     pair share a ``pair_id``. A run's whole state is its list of comparisons, so store them as rows.
     ``fingerprint`` identifies everything that gives a verdict its meaning (rubric, prompt, judge, order mode,
     text cut); ``run_ranking`` sets it and refuses to mix verdicts with different fingerprints.
@@ -149,11 +149,13 @@ class Comparison:
     latency_ms: int | None = None
     extra: dict[str, Any] = field(default_factory=dict)
     fingerprint: str | None = None  # what the verdict means: see ``supposing.judge.run_fingerprint``
+    tie: bool = False  # done with no winner: the judge declined to choose, twice
+    nudged: bool = False  # the verdict (or tie) came after the forced-choice nudge
 
     def as_rating_row(self) -> dict[str, Any]:
         """The fields the rating model reads."""
         return {"id": self.id, "round": self.round, "pair_id": self.pair_id, "item_a": self.item_a,
-                "item_b": self.item_b, "winner_item": self.winner_item}
+                "item_b": self.item_b, "winner_item": self.winner_item, "tie": self.tie, "nudged": self.nudged}
 
 
 @dataclass
@@ -184,8 +186,8 @@ def fewest_calls(n_items: int, cfg: RankConfig) -> int:
 
 
 def decided(comparisons: list[Comparison]) -> list[Comparison]:
-    """Comparisons with a verdict."""
-    return [c for c in comparisons if c.status == "done" and c.winner_item]
+    """Comparisons with a verdict: a winner, or a tie."""
+    return [c for c in comparisons if c.status == "done" and (c.winner_item or c.tie)]
 
 
 def spent(comparisons: list[Comparison]) -> float:
@@ -296,7 +298,7 @@ def _swiss_or_random(items: list[Item], done: list[Comparison], cfg: RankConfig,
             status, ratings = cut_status(items, done, cfg)
             pool = _band_and_anchors(status, ratings)
             if not pool:
-                return [], "Stopped early after %d rounds: the top %d is settled." % (round_no - 1, cfg.top_n)
+                return [], "Stopped early after %d rounds: no item is still open for the top %d." % (round_no - 1, cfg.top_n)
         else:
             log = rating.MatchLog(ids, rows)
             elo = rating.to_elo(log.fit())
@@ -382,7 +384,7 @@ def cut_status(items: list[Item], done: list[Comparison], cfg: RankConfig
 
     def sides(rows: list[Comparison]) -> tuple[dict[str, str], dict[str, float]]:
         board = rating.compute_results(metas, [c.as_rating_row() for c in rows], top_n=cfg.top_n,
-                                       seed=cfg.seed, max_bootstrap=PLAN_BOOTSTRAP)["leaderboard"]
+                                       seed=cfg.seed, quick=True)["leaderboard"]
         side = {e["item_id"]: "in" if (e["p_top_n"] or 0) >= 1 - SETTLED else
                 "out" if e["p_top_n"] is not None and e["p_top_n"] <= SETTLED else "open" for e in board}
         return side, {e["item_id"]: e["rating"] for e in board}
@@ -406,28 +408,36 @@ def _band_and_anchors(status: dict[str, str], ratings: dict[str, float]) -> list
 
 
 def results(items: list[Item], comparisons: list[Comparison], top_n: int | None = None, seed: int = 0,
-            live: bool = False, max_bootstrap: int | None = None) -> dict[str, Any]:
-    """The ranking so far: ``{"leaderboard", "diagnostics", "n_bootstrap", "interval", "groups"}``.
+            live: bool = False, quick: bool = False) -> dict[str, Any]:
+    """The ranking so far: ``{"leaderboard", "diagnostics", "n_draws", "interval", "groups"}``.
 
     Each leaderboard row has ``item_id``, ``title``, ``n_words``, ``rating`` (Elo scale: mean 1500, and a
-    400-point gap means 10:1 odds), ``rating_lo``/``rating_hi`` (90% interval), ``rank`` and
+    400-point gap means 10:1 odds), ``rating_lo``/``rating_hi`` (90% range), ``rank`` and
     ``rank_lo``/``rank_hi`` (90% range), ``wins``, ``losses``, and ``p_top_n`` when ``top_n`` is given.
-    Rows are sorted best first. Undecided and failed comparisons are ignored.
+    Rows are sorted best first. Each row also has ``ties``; a tie counts half a win to each item, and
+    ``wins`` and ``losses`` count decisive verdicts only. Undecided and failed comparisons are ignored.
+
+    Each row also carries the chances the verdict sentence is built from: ``p_first`` (this item is the best),
+    ``p_best_within`` (the best item is this one or one shown above it) and ``p_split_below`` (every item down
+    to this row outranks every item below it; None on the last row). ``open_end`` is ``"high"`` for an unbeaten
+    item and ``"low"`` for a winless one: nothing in its record limits that end of its score range.
 
     ``groups`` splits the leaderboard for display (``supposing.display_groups``): settled, close calls and out
-    for a top-N run, clear tiers otherwise; ``live=True`` labels them for a run still going ("1st so far").
+    for a top-N run, groups that stand apart otherwise; ``live=True`` labels them for a run still going ("1st so far").
     ``diagnostics`` holds the judge checks as numbers, and ``diagnostics["reliability"]`` grades them in words
     (see ``supposing.report.judge_checks``).
 
-    ``max_bootstrap`` caps the resamples behind the intervals (``n_bootstrap`` says how many were used): fewer
-    are faster and coarser, for example while a large run is still going.
+    ``quick`` takes a smaller sample behind the ranges (``n_draws`` says how many draws were used): faster
+    and coarser, for example while a large run is still going. ``n_bootstrap`` is the same count under the
+    name it had up to 0.4.
 
-    Intervals come from resampling pairs, so they reflect how much the verdicts would move with a different
-    draw of the same judge. An item that wins or loses nearly every comparison is pulled toward the middle
-    and its rating interval may sit too close to the middle; its rank range is still reliable.
+    A range says where this judge would place the item with unlimited calls on these items. It describes the
+    judge's consistency, not whether the judge is right. The ranges are read off a sample of the rankings that
+    could have produced the same verdicts (``supposing.posterior``), which is seeded: the same verdicts and seed
+    give the same ranges.
     """
     out = rating.compute_results([it.meta() for it in items], [c.as_rating_row() for c in decided(comparisons)],
-                                 top_n=top_n, seed=seed, max_bootstrap=max_bootstrap)
+                                 top_n=top_n, seed=seed, quick=quick)
     out["diagnostics"]["reliability"] = report.judge_checks(out["diagnostics"])
     out["groups"] = report.display_groups(out["leaderboard"], top_n, live=live)
     return out

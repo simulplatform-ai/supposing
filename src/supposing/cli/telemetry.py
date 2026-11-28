@@ -17,7 +17,7 @@ import sys
 import threading
 import urllib.request
 import uuid
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -194,7 +194,7 @@ def finish(command: str, exit_code: int | None, seconds: float, stdout_tty: bool
             return
         if not state.get("notice_shown"):
             sys.stderr.write("\n" + NOTICE)  # this run sends nothing
-            state["notice_shown"] = datetime.now(UTC).date().isoformat()
+            state["notice_shown"] = datetime.now(timezone.utc).date().isoformat()
             _install_id(state)
             save_state(state)
             return
@@ -218,7 +218,7 @@ def set_enabled(on: bool) -> dict[str, Any]:
     state = load_state()
     state["enabled"] = on
     if on:  # turning it on is consent: no notice needed
-        state.setdefault("notice_shown", datetime.now(UTC).date().isoformat())
+        state.setdefault("notice_shown", datetime.now(timezone.utc).date().isoformat())
         _install_id(state)
     save_state(state)
     return status(state)

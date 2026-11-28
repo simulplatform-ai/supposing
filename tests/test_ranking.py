@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import os
 import signal
 import subprocess
@@ -247,12 +249,13 @@ def test_a_state_file_from_before_fingerprints_is_refused_with_its_own_message(t
     assert err.value.code == "state_mismatch" and "0.3.0 or earlier" in str(err.value)
 
 
-def test_results_can_cap_the_bootstrap_for_live_views():
+def test_results_can_take_a_quick_sample_for_live_views():
     from supposing import results
 
     items = corpus(12)
     comps, _ = plan_round(items, [], RankConfig(rounds=1), 1)
     for c in comps:
         c.status, c.winner_item = "done", c.item_a
-    assert results(items, comps, max_bootstrap=40)["n_bootstrap"] == 40
-    assert results(items, comps)["n_bootstrap"] > 40
+    quick, full = results(items, comps, quick=True), results(items, comps)
+    assert 0 < quick["n_draws"] < full["n_draws"]
+    assert full["n_bootstrap"] == full["n_draws"]  # the count's name up to 0.4, kept for clients that read it

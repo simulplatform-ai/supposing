@@ -17,7 +17,7 @@ import time
 from collections.abc import AsyncIterator, Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Generic, TypeVar
 
 import httpx
 
@@ -43,6 +43,8 @@ from .models import (
 )
 from .records import RecordsError, is_table, read_records
 
+T = TypeVar("T")
+
 RETRY_STATUS = (502, 503, 504)
 RATE_LIMIT_WAIT_MAX = 30  # seconds: a 429 asking for a longer wait is reported, not waited out
 
@@ -56,11 +58,12 @@ def _retry_after(resp: httpx.Response) -> float | None:
     except ValueError:
         return None
     return wait if 0 <= wait <= RATE_LIMIT_WAIT_MAX else None
-RANKING_OPTIONS = ("rounds", "both_orders", "pairing", "goal", "top_n", "max_chars", "seed")
+RANKING_OPTIONS = ("rounds", "both_orders", "pairing", "goal", "top_n", "max_chars", "seed", "context", "examples",
+                   "system", "keep_rules")
 
 
 @dataclass
-class _Call[T]:
+class _Call(Generic[T]):
     method: str
     path: str
     parse: Callable[[Any], T]
@@ -75,7 +78,7 @@ class _Call[T]:
         return self.method in ("GET", "DELETE")
 
 
-def _page[T](parse: Callable[[dict[str, Any]], T]) -> Callable[[Any], Page[T]]:
+def _page(parse: Callable[[dict[str, Any]], T]) -> Callable[[Any], Page[T]]:
     def go(body: Any) -> Page[T]:
         return Page([parse(x) for x in body.get("data") or []], body.get("next_cursor"))
     return go
@@ -151,6 +154,10 @@ class _Requests:
     def billing_checkout(amount_usd: int, success_url: str | None, cancel_url: str | None) -> _Call[Checkout]:
         body: dict[str, Any] = {"amount_usd": amount_usd, **_params(success_url=success_url, cancel_url=cancel_url)}
         return _Call("POST", "/v1/billing/checkout", Checkout.parse, json=body)
+
+    @staticmethod
+    def billing_subscribe() -> _Call[Checkout]:
+        return _Call("POST", "/v1/billing/subscribe", lambda d: Checkout.parse({"id": "", **d}))
 
     @staticmethod
     def billing_portal() -> _Call[Checkout]:
@@ -363,12 +370,12 @@ def _same_items(ds: Dataset, items: list[dict[str, Any]]) -> bool:
         held = sorted((i.raw.get("filename") or "", i.n_chars) for i in ds.items or [])
         want = sorted((it["filename"], it["n_chars"]) for it in items)
         return len(held) == len(want) and all(h[0] == w[0] and (w[1] is None or h[1] == w[1])
-                                              for h, w in zip(held, want, strict=True))
+                                              for h, w in zip(held, want))
     held_titles = [(i.title, i.n_chars) for i in ds.items or []]
     return held_titles == [(it["title"], len(it["text"])) for it in items]
 
 
-def _parse_response[T](call: _Call[T], resp: httpx.Response) -> T:
+def _parse_response(call: _Call[T], resp: httpx.Response) -> T:
     if resp.status_code >= 400:
         raise CloudError.from_response(resp)
     if resp.status_code == 204 or not resp.content:
@@ -416,7 +423,7 @@ class Client(_Base):
         self.runs = Runs(self)
         self.billing = BillingApi(self)
 
-    def send[T](self, call: _Call[T]) -> T:
+    def send(self, call: _Call[T]) -> T:
         if call.auth and "Authorization" not in self._headers:
             raise self._no_key()
         attempt, limited = 0, False
@@ -492,7 +499,7 @@ class AsyncClient(_Base):
         self.runs = AsyncRuns(self)
         self.billing = AsyncBillingApi(self)
 
-    async def send[T](self, call: _Call[T]) -> T:
+    async def send(self, call: _Call[T]) -> T:
         if call.auth and "Authorization" not in self._headers:
             raise self._no_key()
         attempt, limited = 0, False
@@ -637,8 +644,12 @@ class BillingApi:
         return self._c.send(R.billing_checkout(amount_usd, success_url, cancel_url))
 
     def portal(self) -> Checkout:
-        """A link to receipts and payment details."""
+        """A link to receipts and payment details, and to cancel or change the Subscription."""
         return self._c.send(R.billing_portal())
+
+    def subscribe(self) -> Checkout:
+        """A payment page for the Subscription. The plan changes once the payment is confirmed."""
+        return self._c.send(R.billing_subscribe())
 
 
 class Items:
@@ -811,6 +822,9 @@ class AsyncBillingApi:
 
     async def portal(self) -> Checkout:
         return await self._c.send(R.billing_portal())
+
+    async def subscribe(self) -> Checkout:
+        return await self._c.send(R.billing_subscribe())
 
 
 class AsyncItems:

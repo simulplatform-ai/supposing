@@ -134,7 +134,7 @@ def coverage(n: int, theta_of, rounds: int, reps: int, pairing: str = "swiss") -
 
 @pytest.mark.stats
 @pytest.mark.parametrize(("n", "spread", "rounds"), [(12, 4.0, 8), (20, 4.0, 6)])
-def test_intervals_cover_planted_ratings_at_about_90_percent(fewer_resamples, n, spread, rounds):
+def test_intervals_cover_planted_ratings_at_about_90_percent(smaller_sample, n, spread, rounds):
     """Evenly spread items: the 90% intervals should contain the planted rating about 90% of the time."""
     rate, rank_rate = coverage(n, lambda rep: np.linspace(0, spread, n), rounds, reps=30)
     assert 0.80 <= rate <= 0.97, "rating coverage %.3f" % rate
@@ -142,7 +142,7 @@ def test_intervals_cover_planted_ratings_at_about_90_percent(fewer_resamples, n,
 
 
 @pytest.mark.stats
-def test_intervals_cover_when_items_are_close(fewer_resamples):
+def test_intervals_cover_when_items_are_close(smaller_sample):
     """40 items of similar quality (planted ratings with a spread of 174 points). With strict neighbour pairing
     the fitted scale came out about 1.4 times too wide here and rating coverage fell to 0.69."""
     rate, rank_rate = coverage(40, lambda rep: np.random.default_rng(rep).normal(0, 1, 40), 8, reps=6)
@@ -151,7 +151,7 @@ def test_intervals_cover_when_items_are_close(fewer_resamples):
 
 
 @pytest.mark.stats
-def test_items_that_win_almost_everything_are_understated_not_overstated(fewer_resamples):
+def test_items_that_win_almost_everything_are_understated_not_overstated(smaller_sample):
     """Known limit. With a wide spread the top and bottom items win or lose nearly every comparison, the prior
     pulls their ratings toward the middle, and their rating intervals often miss the planted value. The error
     is in the safe direction: gaps are understated, and rank ranges still cover."""
@@ -166,11 +166,12 @@ def test_items_that_win_almost_everything_are_understated_not_overstated(fewer_r
 
 
 @pytest.mark.stats
-def test_too_few_verdicts_per_item_understate_the_intervals(fewer_resamples):
-    """Known limit. With three verdicts per item (20 items, 3 rounds, one order) the rating intervals contain the
-    planted rating only about 77% of the time. From six verdicts per item coverage is back near 85%."""
-    rate, _ = coverage(20, lambda rep: np.linspace(0, 4.0, 20), 3, reps=30)
-    assert rate < 0.82, "rating coverage %.3f" % rate
+def test_ranges_hold_with_few_verdicts_per_item(smaller_sample):
+    """With three verdicts per item (20 items, 3 rounds, one order) the ranges of 0.4, which resampled the verdicts,
+    held the planted rating about 77% of the time. The sampled ranges hold it about nine times in ten."""
+    rate, rank_rate = coverage(20, lambda rep: np.linspace(0, 4.0, 20), 3, reps=30)
+    assert 0.85 <= rate <= 0.97, "rating coverage %.3f" % rate
+    assert rank_rate >= 0.85, "rank coverage %.3f" % rank_rate
 
 
 def test_equal_items_get_overlapping_ranks():
@@ -224,7 +225,7 @@ def test_a_strong_position_bias_cancels_out_of_the_ranking(both_orders):
 
 
 @pytest.mark.stats
-def test_one_order_agrees_with_both_orders_under_a_biased_judge(fewer_resamples):
+def test_one_order_agrees_with_both_orders_under_a_biased_judge(smaller_sample):
     """The default (one order, random first text) against both orders at the same number of calls, with the
     judge of the test above. One order's intervals still contain the planted ratings at about the stated rate,
     and its ranks fall inside the both-order rank ranges about as often as two independent runs' would (about
@@ -320,7 +321,7 @@ def test_tournament_has_no_avoidable_rematches():
 
 
 @pytest.mark.parametrize("stop_after", [1, 22, 35])
-def test_resume_from_store_matches_an_uninterrupted_run(tmp_path, fewer_resamples, stop_after):
+def test_resume_from_store_matches_an_uninterrupted_run(tmp_path, smaller_sample, stop_after):
     """Stop mid-round (or on a round boundary), reopen the file as a new process would, and finish."""
     theta = np.linspace(0, 3, 10)
     cfg = RankConfig(rounds=8, seed=5)
@@ -338,24 +339,43 @@ def test_resume_from_store_matches_an_uninterrupted_run(tmp_path, fewer_resample
     assert results(ref_items, ref) == results(items, resumed)
 
 
-# Top-N runs spend their calls near the cut and stop when it is settled -------------------------------
+# Top-N runs spend their calls near the cut ------------------------------------------------------------
 
 
 @pytest.mark.stats
-def test_top_n_stops_when_the_cut_is_settled(fewer_resamples):
-    theta = np.r_[np.linspace(0, 3, 17), [6.0, 6.5, 7.0]]  # a clear gap below the top 3
+def test_top_n_narrows_to_the_cut_and_names_the_right_items(smaller_sample):
+    """A wide gap below the top 3. The run stops judging the items that are out, so it uses far fewer calls than
+    planned, and the top 3 it shows are the true ones. It rarely stops early: a chance of 95% for every item
+    near the cut takes more verdicts than 30 rounds give (in the calibration grid no run settled every place)."""
+    theta = np.r_[np.linspace(0, 3, 17), [6.0, 6.5, 7.0]]
     cfg = RankConfig(rounds=30, goal="top_n", top_n=3)
     items, comps = judge_run(theta, cfg, seed=0)
-    assert max(c.round for c in comps) < cfg.rounds
-    assert len(comps) < planned_calls(20, cfg)
-    assert len(comps) >= fewest_calls(20, cfg)
-    top = {e["item_id"] for e in results(items, comps, top_n=3)["leaderboard"][:3]}
-    assert top == {"i19", "i18", "i17"}
-    assert plan_round(items, comps, cfg, max(c.round for c in comps) + 1)[1].startswith("Stopped early")
+    assert fewest_calls(20, cfg) <= len(comps) < 0.5 * planned_calls(20, cfg)
+    board = results(items, comps, top_n=3)["leaderboard"]
+    assert {e["item_id"] for e in board[:3]} == {"i19", "i18", "i17"}
+    assert all(e["p_top_n"] <= 0.05 for e in board[4:])  # nothing below the cut is still in contention
+    assert sum(e["p_top_n"] >= 0.95 for e in board[:3]) >= 2
 
 
 @pytest.mark.stats
-def test_top_n_judges_only_open_items_and_anchors(fewer_resamples):
+def test_likely_in_and_out_are_rarely_wrong(smaller_sample):
+    """Top 5 of 40 typical items, 12 runs: an item called likely in is truly in, and one called out is truly out,
+    at least 9 times in 10 (the calibration grid measures 97% and 99%)."""
+    said = wrong = 0
+    for seed in range(12):
+        theta = np.random.default_rng(seed).normal(0, 1.0, 40)
+        truly = set(np.argsort(-theta)[:5])
+        items, comps = judge_run(theta, RankConfig(rounds=8, goal="top_n", top_n=5, seed=seed), seed=seed)
+        for e in results(items, comps, top_n=5, seed=seed)["leaderboard"]:
+            i = int(e["item_id"][1:])
+            if e["p_top_n"] >= 0.95 or e["p_top_n"] <= 0.05:
+                said += 1
+                wrong += (e["p_top_n"] >= 0.95) != (i in truly)
+    assert said > 100 and wrong <= 0.1 * said, (said, wrong)
+
+
+@pytest.mark.stats
+def test_top_n_judges_only_open_items_and_anchors(smaller_sample):
     theta = np.random.default_rng(1).normal(0, 1.5, 30)
     cfg = RankConfig(rounds=8, goal="top_n", top_n=5)
     items, comps = judge_run(theta, cfg, seed=1)
@@ -373,7 +393,7 @@ def test_top_n_judges_only_open_items_and_anchors(fewer_resamples):
 
 
 @pytest.mark.stats
-async def test_ranking_reports_calls_saved(fewer_resamples):
+async def test_ranking_reports_calls_saved(smaller_sample):
     from supposing import run_ranking
     from supposing.providers import MockProvider
 

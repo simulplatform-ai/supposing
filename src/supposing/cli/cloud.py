@@ -32,6 +32,7 @@ from .output import (
 from .shared import (
     COMPARISON_FIELDS,
     cli_judge,
+    cloud_judge_inputs,
     confirm,
     judge_label,
     print_comparisons,
@@ -231,7 +232,7 @@ def _unavailable_hint(sp: Client, provider: str, available: list[str]) -> str:
     """What is missing before this judge can run here, and the one thing to do about it."""
     if provider == "claude_cli":
         return ("Your Claude subscription works only on your own machine: supposing rank ... --judge claude_cli "
-                "(uvx --python 3.12 supposing rank ...).")
+                "(uvx supposing rank ...).")
     if provider == "openrouter":
         try:
             payments = sp.billing.get().enabled
@@ -253,13 +254,11 @@ def run(args: argparse.Namespace) -> int:
                            code="not_a_folder", exit_code=USAGE,
                            hint="Pass a folder of documents, a .jsonl or .csv file, or an id from "
                            "`supposing datasets list`.")
-        told = [f for f in ("--context", "--examples", "--system", "--max-calls")
-                if getattr(args, f[2:].replace("-", "_"), None)]
-        if told:
-            raise CliError("%s works with supposing rank for now; the cloud doesn't take it yet." % ", ".join(told),
-                           code="unsupported", exit_code=USAGE,
-                           hint="Run it on this machine: supposing rank %s ... (same flags), or put the brief in the "
-                           "rubric for the cloud." % args.source)
+        if getattr(args, "max_calls", None):
+            raise CliError("--max-calls works with supposing rank; cloud runs are capped by cost.", code="unsupported",
+                           exit_code=USAGE, hint="Use --max-cost USD to cap a cloud run, or run it on this machine: "
+                           "supposing rank %s ... --max-calls N." % args.source)
+        told = cloud_judge_inputs(args)  # read and checked before uploading anything
         judge = cli_judge(args, local=False)
         provider = judge["provider"]
         available = sp.settings().get("providers") or []  # before uploading: a refused run leaves no dataset
@@ -274,7 +273,7 @@ def run(args: argparse.Namespace) -> int:
         skipped = pushed.skipped if pushed else []
         rubric = rubric_text(args.rubric)
         kw: dict[str, Any] = dict(judge=api_judge(args.judge, args.model), max_cost_usd=args.max_cost,
-                                  **ranking_options(args))
+                                  **ranking_options(args), **told)
         est = sp.runs.estimate(dataset_id, rubric, **kw)
         telemetry.note(local=False, provider=provider, model=judge["model"], level=judge["level"],
                        items=est.raw.get("n_items"), rounds=kw.get("rounds") or RankConfig().rounds,

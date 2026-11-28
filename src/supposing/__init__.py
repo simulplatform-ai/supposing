@@ -17,9 +17,12 @@ Three layers, each usable on its own:
 - ``Provider`` (built with ``make_provider``) is the judge; ``RunStore`` (``MemoryStore``, ``SQLiteStore``)
   is where a run's comparisons are kept.
 """
+from __future__ import annotations
+
 from . import present, samples
 from .backtest import Split, TuneCall, Tuning, backtest, decided_pairs, planned_tune_calls, train_test_split, tune
 from .judge import (
+    NUDGE,
     SYSTEM_PROMPT,
     Example,
     JudgePrompt,
@@ -50,7 +53,7 @@ from .rubric import Rubric
 from .runner import JudgeFunction, Ranking, RunError, rank, run_ranking
 from .store import MemoryStore, RunStore, SQLiteStore
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 __all__ = [
     # Run a ranking
@@ -63,7 +66,8 @@ __all__ = [
     # Check and tune a judge against past decisions
     "backtest", "train_test_split", "Split", "tune", "Tuning", "TuneCall", "decided_pairs", "planned_tune_calls",
     # One judge call
-    "judge_pair", "apply_verdict", "apply_error", "SYSTEM_PROMPT", "run_fingerprint", "Verdict",
+    "judge_pair", "apply_verdict", "apply_error", "SYSTEM_PROMPT", "NUDGE", "run_fingerprint",
+    "Verdict",
     # Customising the judge
     "Example", "load_examples", "JudgePrompt", "JudgeFunction",
     # Judges and stores

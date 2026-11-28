@@ -1,6 +1,9 @@
 """Customising the judge, one layer at a time, with the library's guarantees kept at every layer."""
+from __future__ import annotations
+
 import asyncio
 import json
+import re
 
 import pytest
 
@@ -85,6 +88,27 @@ def test_a_bad_judge_prompt_is_refused_before_any_call(template, kw, message):
         JudgePrompt(template, **kw)
 
 
+@pytest.mark.parametrize(("template", "named"), [
+    ("{rules:>300000000}{output_format:>300000000}", "{rules:>300000000}"),  # the security review's (sp-9b6)
+    ("{rules!r}\n{output_format}", "{rules!r}"),
+    ("{rules.upper}\n{output_format}", "{rules.upper}"),
+    ("{rules[0]}\n{output_format}", "{rules[0]}"),
+    ("{rules}\n{output_format:{rules}}", "nested"),
+    ("{rules}\n{output_format}\n{0}", "{0}"),
+    ("{rules}\n{output_format}\n{}", "{}"),
+    ("{rules}\n{output_format} }", "malformed"),
+])
+def test_a_placeholder_is_exactly_a_name_with_nothing_to_interpret(template, named):
+    with pytest.raises(ConfigError, match=re.escape(named)):
+        JudgePrompt(template)
+
+
+def test_a_template_renders_by_plain_substitution():
+    text = JudgePrompt("{{rules}} and {{0:>9}} stay literal. {rules}\n{output_format}").render()
+    assert text.startswith("{rules} and {0:>9} stay literal. ") and RULES in text and text.endswith(output_format())
+    assert len(text) < 2000
+
+
 def test_judge_prompt_renders_rules_and_the_reply_contract_with_extra_fields():
     prompt = JudgePrompt("You are a paid-search reviewer. {{Be brief.}}\n{rules}\n{output_format}",
                          extra_fields={"score_a": int, "issue": "the losing ad's biggest problem"})
@@ -163,3 +187,40 @@ def test_examples_load_from_jsonl(tmp_path):
         load_examples(path)
     with pytest.raises(ConfigError):
         Example("x", "y", "C")
+
+
+@pytest.mark.parametrize("docs", [
+    {"a": "", "b": "some text"},
+    {"a": "   \n", "b": "some text"},
+    ["", "some text"],
+    [{"id": "a", "text": "  "}, {"id": "b", "text": "some text"}],
+    [Item("a", "\t"), Item("b", "some text")],
+], ids=["mapping-empty", "mapping-whitespace", "texts", "dicts", "items"])
+def test_every_input_shape_refuses_an_empty_text(docs):
+    with pytest.raises(RunError, match="has no text") as err:
+        rank(docs, "Q?", judge="mock", rounds=1)
+    assert err.value.code == "invalid_items"
+
+
+def test_items_of_the_wrong_kind_are_refused_in_every_shape(tmp_path):
+    with pytest.raises(RunError) as err:
+        rank({"a": 5, "b": "text"}, "Q?", judge="mock", rounds=1)
+    assert err.value.code == "invalid_items"
+    paths = [tmp_path / "a.md", tmp_path / "b.md"]
+    with pytest.raises(RunError, match="read the files first") as err:
+        rank(paths, "Q?", judge="mock", rounds=1)
+    assert err.value.code == "invalid_items"
+    with pytest.raises(RunError, match="unique") as err:
+        rank([{"id": "a", "text": "x"}, {"id": "a", "text": "y"}], "Q?", judge="mock", rounds=1)
+    assert err.value.code == "invalid_items"
+
+
+def test_run_ranking_checks_items_too():
+    import asyncio
+
+    from supposing import run_ranking
+    from supposing.providers import make_provider
+
+    with pytest.raises(RunError, match="has no text") as err:
+        asyncio.run(run_ranking([Item("a", ""), Item("b", "x")], "Q?", make_provider({"provider": "mock"})))
+    assert err.value.code == "invalid_items"

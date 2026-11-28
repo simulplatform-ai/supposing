@@ -1,4 +1,6 @@
 """Every script in examples/ runs as documented, with no key and no network."""
+from __future__ import annotations
+
 import subprocess
 import sys
 from pathlib import Path

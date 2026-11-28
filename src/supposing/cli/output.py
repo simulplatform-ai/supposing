@@ -88,7 +88,7 @@ def table(rows: list[list[str]], header: list[str], right: set[int] | None = Non
     widths = [max(len(str(r[i])) for r in [header, *rows]) for i in range(len(header))]
 
     def line(r: list[str]) -> str:
-        cells = [str(c).rjust(w) if i in right else str(c).ljust(w) for i, (c, w) in enumerate(zip(r, widths, strict=True))]
+        cells = [str(c).rjust(w) if i in right else str(c).ljust(w) for i, (c, w) in enumerate(zip(r, widths))]
         return "  ".join(cells).rstrip()
 
     return "\n".join([line(header), *(line(r) for r in rows)])
@@ -111,14 +111,18 @@ def print_results(res: dict[str, Any]) -> None:
     interval = body.get("interval") or "90%"
     print()
     rows = []
+    tied = any(e.get("ties") for e in board)
     for e in board:
         lo, hi = e.get("rank_lo", e["rank"]), e.get("rank_hi", e["rank"])
+        record = "%d-%d" % (e.get("wins", 0), e.get("losses", 0)) + ("-%d" % e.get("ties", 0) if tied else "")
+        # an unbeaten (winless) item: nothing in its record limits the upper (lower) end of its range
+        low, high = ("*" if e.get("open_end") == side else "" for side in ("low", "high"))
         rows.append([str(e["rank"]), str(lo) if lo == hi else "%d-%d" % (lo, hi), "%.0f" % e["rating"],
-                     "%.0f to %.0f" % (e["rating_lo"], e["rating_hi"]),
-                     "%d-%d" % (e.get("wins", 0), e.get("losses", 0)), _item_label(e)])
-    text = table(rows, ["rank", "could be", "rating", interval + " interval", "won-lost", "item"], right={0, 2})
+                     "%.0f%s to %.0f%s" % (e["rating_lo"], low, e["rating_hi"], high), record, _item_label(e)])
+    text = table(rows, ["rank", "could be", "rating", interval + " interval", "won-lost-tied" if tied else "won-lost",
+                        "item"], right={0, 2})
     groups = body.get("groups") or []
-    if len(groups) > 1:  # the engine's display groups (settled / close calls / out, or clear tiers)
+    if len(groups) > 1:  # the engine's display groups (settled / close calls / out, or groups that stand apart)
         lines = text.split("\n")
         starts = {}
         index = {e["item_id"]: i for i, e in enumerate(board)}
@@ -131,6 +135,9 @@ def print_results(res: dict[str, Any]) -> None:
     print()
     print("\"could be\" is the range of ranks each item holds with %s confidence. Items whose ranges overlap "
           "are not reliably different." % interval)
+    if any(e.get("open_end") for e in board):
+        print("* This item won (or lost) every comparison, so no verdict limits that end of its range: it rests on "
+              "how the other items spread.")
     diag = body.get("diagnostics") or {}
     reliability = diag.get("reliability") or {}
     if reliability.get("line"):  # the engine's graded judge checks, worded once for every surface

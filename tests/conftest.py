@@ -1,6 +1,8 @@
+from __future__ import annotations
+
 import pytest
 
-from supposing import rating
+from supposing import posterior
 
 
 def pytest_configure(config):
@@ -9,6 +11,7 @@ def pytest_configure(config):
 
 
 @pytest.fixture
-def fewer_resamples(monkeypatch):
-    """100 bootstrap resamples instead of up to 300: coverage estimates stay honest, the tests stay quick."""
-    monkeypatch.setattr(rating, "n_bootstrap_for", lambda n_items, n_matches: 100)
+def smaller_sample(monkeypatch):
+    """The quick sample (600 draws) behind every result, final ones too: coverage estimates stay honest, the
+    tests stay quick."""
+    monkeypatch.setattr(posterior, "FINAL", posterior.QUICK)

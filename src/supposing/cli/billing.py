@@ -1,4 +1,4 @@
-"""Credit and prices: `supposing billing`, `supposing pricing`, `supposing usage`.
+"""Plan, credit and prices: `supposing billing`, `supposing pricing`, `supposing usage`.
 
 Runs on our model key are paid from the workspace's prepaid credit. Runs on your own OpenRouter key, the mock
 judge and claude_cli are never billed. Every amount comes from the API; nothing here knows a price.
@@ -49,12 +49,42 @@ def balance_after(sp: Client, est: Estimate) -> str | None:
     return "balance %s, %s after at most" % (_usd(b.balance_usd), _usd(after))
 
 
+def _of(used: int, limit: int | None) -> str:
+    return "%s of %s" % (f"{used:,}", f"{limit:,}") if limit is not None else "%s (unlimited)" % f"{used:,}"
+
+
+def plan_lines(u: dict[str, Any]) -> list[str]:
+    """The plan and its usage, as `supposing billing` prints them. Empty for a server without plans."""
+    limits = u.get("limits") or {}
+    if "plan_name" not in u:
+        return []
+    out = ["Plan: %s" % u["plan_name"]]
+    sub = u.get("subscription") or {}
+    if u.get("plan") == "subscription" and sub.get("cancel_at_period_end") and sub.get("current_period_end"):
+        out[0] += " (canceled; until %s)" % str(sub["current_period_end"])[:10]
+    elif sub.get("grace_until") and u.get("plan") == "subscription":
+        out[0] += " (payment failed; update the card by %s: supposing billing portal)" % str(sub["grace_until"])[:10]
+    out.append("  datasets            %s" % _of(u.get("datasets", 0), limits.get("datasets")))
+    out.append("  largest dataset     %s documents, up to %s" % (f"{u.get('largest_dataset_items', 0):,}",
+                                                                f"{limits.get('items_per_dataset', 0):,}"))
+    out.append("  rankings this month %s" % _of(u.get("runs", 0), limits.get("runs_per_month")))
+    if u.get("plan") == "free" and u.get("upgrade_url"):
+        out.append("Unlimited datasets and rankings: supposing billing subscribe, or %s" % u["upgrade_url"])
+    return out
+
+
 def show(args: argparse.Namespace) -> int:
     with _client(args) as sp:
         b = sp.billing.get()
+        try:
+            u: dict[str, Any] = sp.usage()
+        except CloudError:
+            u = {}
     if args.json:
-        emit_json(b.to_dict())
+        emit_json({**b.to_dict(), "usage": u or None})
         return OK
+    for line in plan_lines(u):
+        print(line)
     print("Balance %s%s" % (_usd(b.balance_usd), ", %s held by running runs" % _usd(b.held_usd) if b.held_usd else ""))
     if not b.enabled:
         print("Billing is off on this server: runs on your own OpenRouter key and the mock judge still work.")
@@ -75,9 +105,16 @@ def ledger(args: argparse.Namespace) -> int:
         print("No credit movements yet.")
         return OK
     print(table([[str(e.created_at or "")[:16], e.kind, ("+" if e.amount_usd > 0 else "") + _usd(e.amount_usd),
-                  e.run_id or "", e.note or ""] for e in page.data],
+                  e.run_id or "", _with_split(e.note or "", e.raw)] for e in page.data],
                 ["when", "kind", "amount", "run", "note"], right={2}))
     return OK
+
+
+def _with_split(note: str, raw: dict[str, Any]) -> str:
+    """Token pricing: a run's settlement names its model cost and usage fee."""
+    if raw.get("model_cost_usd") is None:
+        return note
+    return "%s (model %s + fee %s)" % (note, _usd2(raw["model_cost_usd"]), _usd2(raw.get("fee_usd") or 0))
 
 
 def topup(args: argparse.Namespace) -> int:
@@ -86,7 +123,19 @@ def topup(args: argparse.Namespace) -> int:
     if args.json:
         emit_json({"amount_usd": args.amount, **session.to_dict()})
         return OK
-    info("Open this page to pay %s. The credit arrives as soon as the payment is confirmed." % _usd(args.amount))
+    info("Open this page to pay %s; it shows the credit that buys. The credit arrives as soon as the payment is "
+         "confirmed." % _usd(args.amount))
+    print(session.url)
+    return OK
+
+
+def subscribe(args: argparse.Namespace) -> int:
+    with _client(args) as sp:
+        session = sp.billing.subscribe()
+    if args.json:
+        emit_json(session.to_dict())
+        return OK
+    info("Open this page to start the Subscription. The plan changes as soon as the payment is confirmed.")
     print(session.url)
     return OK
 
@@ -107,6 +156,8 @@ def pricing(args: argparse.Namespace) -> int:
     if args.json:
         emit_json(p.to_dict())
         return OK
+    if p.pricing == "tokens":
+        return _token_pricing(p)
     print("Price of one judge call on our model key%s:" % (" (provisional)" if p.provisional else ""))
     print()
     print(table([[t.name, "$%.4f" % t.price_per_call_usd if t.price_per_call_usd < 0.01 else "$%.3f" % t.price_per_call_usd,
@@ -123,6 +174,39 @@ def pricing(args: argparse.Namespace) -> int:
         line += " New workspaces get %s of credit." % _usd(p.free_grant_usd)
     print(line)
     return OK
+
+
+def _token_pricing(p: Any) -> int:
+    """Token pricing: each model's list price, the fees on their own lines, and a worked example."""
+    fees = p.fees or {}
+    print("Billed runs pay the judge model's list price per token, plus a usage fee.")
+    print()
+    if p.models:
+        print(table([[m.get("level") or "", m["id"], "$%.2f" % m["usd_per_mtok_input"], "$%.2f" % m["usd_per_mtok_output"]]
+                     for m in p.models], ["level", "model", "input / 1M tokens", "output / 1M tokens"], right={2, 3}))
+    else:
+        print("Model list prices are unavailable right now; billed runs wait until they are known.")
+    print()
+    print("Usage fee:  %g%% on top of the model's list price" % (fees.get("usage_fee_pct", 0) * 100))
+    examples = ", ".join("%s buys %s" % (_usd2(e["paid_usd"]), _usd2(e["credit_usd"])) for e in fees.get("examples") or [])
+    print("Top-ups:    nothing is added to what you pay; a payment buys (paid - %s) / %g of credit%s"
+          % (_usd2(fees.get("processing_usd", 0)), 1 + fees.get("processing_pct", 0), " (%s)" % examples if examples else ""))
+    ex = p.example
+    if ex:
+        print()
+        print("Example: %d documents of about %d words, %d rounds = %d judge calls on %s: about %s, at most %s."
+              % (ex["items"], ex["words_per_item"], ex["rounds"], ex["calls"], ex["model"], _usd2(ex["expected_usd"]),
+                 _usd2(ex["max_usd"])))
+    print()
+    line = "Runs on your own OpenRouter key are never billed."
+    if p.min_topup_usd:
+        line += " Payments are whole dollars, from %s." % _usd(p.min_topup_usd)
+    print(line)
+    return OK
+
+
+def _usd2(x: float) -> str:
+    return "$%.2f" % x if x >= 0.01 else "$%.4f" % x
 
 
 def usage(args: argparse.Namespace) -> int:

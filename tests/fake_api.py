@@ -84,6 +84,8 @@ class FakeAPI:
         self.requests.append(req)
         if self.fail_next:
             return httpx.Response(self.fail_next.pop(0), text="bad gateway")
+        if req.url.path == "/v1/pricing" and getattr(self, "pricing", None):  # a test's own price list
+            return httpx.Response(200, json=self.pricing)
         if req.url.path == "/v1/pricing":  # public
             return httpx.Response(200, json={"provisional": True, "unit_chars": 24000, "unit_bytes": 24000, "free_grant_usd": 2.0,
                                              "min_topup_usd": 5, "max_topup_usd": 1000, "tiers": [
@@ -113,10 +115,16 @@ class FakeAPI:
             return httpx.Response(201, json={"id": "cs_test_1", "url": "https://checkout.test/cs_test_1"})
         if parts == ["billing", "portal"]:
             return httpx.Response(200, json={"url": "https://portal.test/p"})
+        if parts == ["billing", "subscribe"]:
+            return httpx.Response(201, json={"url": "https://checkout.test/cs_sub"})
         if parts == ["usage"]:
-            return httpx.Response(200, json={"plan": "free", "month": "2026-11-01", "runs": 3, "judge_calls": 96,
-                                             "prompt_tokens": 1, "completion_tokens": 1, "cost_usd": 0.12,
-                                             "platform_cost_usd": 0.05, "limits": {}})
+            return httpx.Response(200, json={"plan": "free", "plan_name": "Pay as you go", "month": "2026-11-01",
+                                             "runs": 3, "datasets": 4, "largest_dataset_items": 120,
+                                             "judge_calls": 96, "prompt_tokens": 1, "completion_tokens": 1,
+                                             "cost_usd": 0.12, "platform_cost_usd": 0.05,
+                                             "limits": {"datasets": 20, "items_per_dataset": 2000,
+                                                        "runs_per_month": 50},
+                                             "subscription": None, "upgrade_url": "https://app.test/billing?upgrade=1"})
         if parts == ["settings"]:
             return httpx.Response(200, json={"has_openrouter_key": False, "platform_key_available": False,
                                              "providers": self.providers})
@@ -261,7 +269,7 @@ class FakeAPI:
                     "run_id": parts[1], "type": "ranking", "final": run["status"] == "done",
                     "summary": "%s ranks first." % items[0]["title"],
                     "ranking": {"leaderboard": board, "diagnostics": {"n_decided": 8}, "interval": "90%",
-                                "n_bootstrap": 200, "groups": display_groups(board)}})
+                                "n_draws": 200, "n_bootstrap": 200, "groups": display_groups(board)}})
             if parts[2] == "comparisons":
                 ids = [i["id"] for i in self.datasets[run["dataset_id"]]["items"]][:2]
                 titles = [i["title"] for i in self.datasets[run["dataset_id"]]["items"]][:2]

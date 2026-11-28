@@ -65,6 +65,23 @@ def judge_inputs(args: argparse.Namespace) -> dict[str, Any]:
     return out
 
 
+def cloud_judge_inputs(args: argparse.Namespace) -> dict[str, Any]:
+    """--context, --examples and --system as the API's ranking.context, ranking.examples and ranking.system."""
+    local = judge_inputs(args)
+    out: dict[str, Any] = {}
+    if "context" in local:
+        out["context"] = local["context"]
+    if "examples" in local:
+        out["examples"] = [{k: v for k, v in (("a", e.a), ("b", e.b), ("winner", e.winner), ("why", e.why))
+                            if v is not None} for e in local["examples"]]
+    if "prompt" in local:
+        if local["prompt"].extra_fields:
+            raise CliError("Extra verdict fields work with supposing rank; the cloud doesn't take them.",
+                           code="unsupported", exit_code=USAGE, hint="Drop extra_fields, or run it on this machine.")
+        out["system"] = local["prompt"].system
+    return out
+
+
 def ranking_options(args: argparse.Namespace) -> dict[str, Any]:
     """The ranking settings the flags set; unset flags are left out so the defaults apply. ``both_orders`` is
     always sent, so a run judges each pair once unless --both-orders is given."""
@@ -75,15 +92,16 @@ def ranking_options(args: argparse.Namespace) -> dict[str, Any]:
     return {k: v for k, v in out.items() if v is not None}
 
 
-COMPARISON_FIELDS = ("id", "round", "item_a", "item_b", "title_a", "title_b", "status", "winner_item", "reasoning",
-                     "error")
+COMPARISON_FIELDS = ("id", "round", "item_a", "item_b", "title_a", "title_b", "status", "winner_item", "tie",
+                     "nudged", "reasoning", "error")
 
 
 def comparison_row(c: Any, titles: Mapping[str, str | None]) -> dict[str, Any]:
     """A local judge call in the API's comparison shape: item_a was shown first."""
     return {"id": c.id, "round": c.round, "item_a": c.item_a, "item_b": c.item_b,
             "title_a": titles.get(c.item_a) or c.item_a, "title_b": titles.get(c.item_b) or c.item_b,
-            "status": c.status, "winner_item": c.winner_item, "reasoning": c.reasoning, "error": c.error}
+            "status": c.status, "winner_item": c.winner_item, "tie": bool(getattr(c, "tie", False)),
+            "nudged": bool(getattr(c, "nudged", False)), "reasoning": c.reasoning, "error": c.error}
 
 
 def print_comparisons(rows: list[dict[str, Any]]) -> None:
@@ -93,8 +111,10 @@ def print_comparisons(rows: list[dict[str, Any]]) -> None:
     for c in rows:
         won = c["title_a"] if c["winner_item"] == c["item_a"] else c["title_b"] if c["winner_item"] == c["item_b"] \
             else None
-        print("round %d · %s vs %s · %s" % (c["round"], c["title_a"], c["title_b"],
-                                            "winner %s" % won if won else c["status"]))
+        outcome = "winner %s" % won if won else "tie" if c.get("tie") else c["status"]
+        if c.get("nudged"):
+            outcome += " (after the forced-choice ask)"
+        print("round %d · %s vs %s · %s" % (c["round"], c["title_a"], c["title_b"], outcome))
         if c.get("reasoning"):
             print("  " + c["reasoning"].strip().replace("\n", "\n  "))
         if c.get("error"):

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import numpy as np
 import pytest
 from test_statistics import judge_run
@@ -103,14 +105,15 @@ def test_tiers_break_where_rank_ranges_stop_overlapping():
     assert [[r["item_id"] for r in t] for t in tiers(board)] == [["a"], ["b", "c", "d"], ["e"]]
 
 
-def test_clear_winner():
+def test_winner_alone_in_results_from_before_0_5():
     board = [row("Alpha", 1, 1), row("Beta", 2, 3), row("Gamma", 2, 3), row("Delta", 4, 5), row("Eps", 4, 5)]
-    assert summarize(board, CLEAN) == "Alpha is first, clearly. 3 clear tiers."
+    assert summarize(board, CLEAN) == "Alpha ranks first. 3 groups stand apart."
 
 
 def test_contested_first_place():
     board = [row("Alpha", 1, 2), row("Beta", 1, 3), row("Gamma", 2, 3), row("Delta", 4, 4), row("Eps", 5, 5)]
-    assert summarize(board, CLEAN) == "Alpha ranks first, but any of the top 2 could be first. 3 clear tiers."
+    assert summarize(board, CLEAN) == ("Alpha ranks first, but the best could be any of the first 2. "
+                                       "3 groups stand apart.")
 
 
 def test_mostly_tied():
@@ -119,25 +122,38 @@ def test_mostly_tied():
                                        "sharpen the rubric.")
 
 
+def test_a_standout_is_named_even_when_the_rest_are_not_separated():
+    """One item far ahead of a long list: few pairs are in a sure order, but the leader is."""
+    board = [{"item_id": "i%d" % i, "title": "Item %d" % i, "rank": i + 1, "rank_lo": 1 if i == 0 else 2,
+              "rank_hi": 1 if i == 0 else 60, "p_first": 1.0 if i == 0 else 0.0, "p_best_within": 1.0,
+              "p_split_below": (0.99 if i == 0 else 0.0) if i < 59 else None} for i in range(60)]
+    assert summarize(board, {**CLEAN, "pairs_ordered": 59 / 1770}) == (
+        "Item 0 ranks first. 2 groups stand apart. The judge can't reliably separate most of the other items. "
+        "Add rounds or sharpen the rubric.")
+    board[0]["p_first"], board[0]["p_split_below"] = 0.5, 0.2
+    assert summarize(board, {**CLEAN, "pairs_ordered": 0.01}) == (
+        "The judge can't reliably separate most of these items. Add rounds or sharpen the rubric.")
+
+
 def test_top_n_settled_and_contested():
     board = [row("a", 1, 1, 1.0), row("b", 2, 2, 0.99), row("c", 3, 5, 0.6), row("d", 3, 6, 0.5),
              row("e", 4, 6, 0.3), row("f", 6, 6, 0.01)]
-    assert summarize(board, CLEAN, top_n=3).startswith("2 of the top 3 are settled; 3 items are contesting the "
-                                                       "last 1 place.")
+    assert summarize(board, CLEAN, top_n=3).startswith("2 items are likely in the top 3; 3 items are contesting "
+                                                       "the last place.")
     settled = [row("a", 1, 1, 1.0), row("b", 2, 2, 0.99), row("c", 3, 3, 0.97), row("d", 4, 6, 0.02),
                row("e", 4, 6, 0.0), row("f", 4, 6, 0.0)]
-    assert summarize(settled, CLEAN, top_n=3) == "The top 3 are settled: a, b and c."  # groups, not tiers
+    assert summarize(settled, CLEAN, top_n=3) == "The top 3 are likely a, b and c."  # groups, not tiers
 
 
 def test_provisional_and_caution():
     board = [row("Alpha", 1, 1), row("Beta", 2, 2)]
     poor = {**CLEAN, "order_consistency": 0.4}
     assert summarize(board, poor, final=False) == (
-        "So far, Alpha ranks first. 2 clear tiers. Treat with care: the judge often changed its mind when "
+        "So far, Alpha ranks first. 2 groups stand apart. Treat with care: the judge often changed its mind when "
         "the two texts swapped places (same winner in both orders 40%). Read some comparisons before relying on "
         "this ranking.")
-    assert summarize(board, poor, caution=False) == "Alpha ranks first. 2 clear tiers."
-    assert summarize(board, CLEAN) == "Alpha is first, clearly. 2 clear tiers."
+    assert summarize(board, poor, caution=False) == "Alpha ranks first. 2 groups stand apart."
+    assert summarize(board, CLEAN) == "Alpha ranks first. 2 groups stand apart."
     assert summarize([row(x, 1, 5) for x in "abcde"], CLEAN, final=False).startswith("So far, the judge can't")
 
 
@@ -148,4 +164,16 @@ def test_nothing_decided():
 def test_ranking_carries_summary_and_interval():
     ranking = rank({"a": "[[q=0.9]] a", "b": "[[q=0.1]] b", "c": "[[q=0.5]] c"}, "Better?", provider="mock")
     assert ranking.summary == summarize(ranking.leaderboard, ranking.diagnostics)
-    assert ranking.interval == "90%" and ranking.n_bootstrap > 0
+    assert ranking.interval == "90%" and ranking.n_draws > 0
+
+
+def test_never_consistent_without_a_consistency_check():
+    """One round: no split halves and no second order, so only position and length were graded (sp-5i1.33)."""
+    one_round = {"decided": 6, "first_position_win_rate": 5 / 6, "split_half_reliability": None,
+                 "ranking_agreement": 1.0, "length_correlation": 0.09, "n_items": 12}
+    report = judge_checks(one_round)
+    assert "consistent:" not in report["line"] and report["line"].startswith("Too few comparisons to check")
+    assert "first-shown text wins 83% (too few verdicts to tell)" in report["line"]
+    caution = judge_checks({**one_round, "length_correlation": 0.4})
+    assert caution["grade"] == "caution" and caution["line"].startswith("Too few comparisons to check")
+    assert "(too few" not in judge_checks({**CLEAN, "first_position_win_rate": 0.53})["line"]

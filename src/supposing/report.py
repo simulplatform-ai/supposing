@@ -18,13 +18,20 @@ def _pct(x: float | None) -> str:
     return "-" if x is None else "%d%%" % round(100 * x)
 
 
+def _said(check: dict[str, Any], bias: float | None) -> str:
+    text = "%s %s" % (check["label"].lower(), check["shown"])
+    # A position gap over 5 points that is graded good only because it is within chance on few verdicts.
+    return text + " (too few verdicts to tell)" if check["key"] == "position" and (bias or 0) > 0.05 else text
+
+
 def judge_checks(diagnostics: dict[str, Any]) -> dict[str, Any]:
     """Grade the judge from a run's diagnostics: ``{"grade", "line", "checks"}``.
 
     Each check has ``key``, ``label``, ``value`` (the number, or None when not measured yet), ``shown`` (the
     number as text), ``grade`` (``"good"``, ``"caution"``, ``"poor"`` or None), ``note`` (what the number
-    means) and ``warning`` (one clause to say when the grade is poor). The ``order`` check is present only
-    when pairs were judged in both orders. ``grade`` is the worst graded check, and
+    means) and ``warning`` (one clause to say when the grade is poor). The ``ties`` check is present only when
+    the judge called at least one comparison a tie, and comes first; the ``order`` check only when pairs were
+    judged in both orders. ``grade`` is the worst graded check, and
     ``line`` says it in one plain sentence. Thresholds are rules of thumb, not statistical tests.
     """
     d = diagnostics
@@ -41,6 +48,17 @@ def judge_checks(diagnostics: dict[str, Any]) -> dict[str, Any]:
     se = 0.5 / max(1, d.get("decided") or 0) ** 0.5
 
     checks = []
+    ties, tie_rate = d.get("ties") or 0, d.get("tie_rate")
+    if ties and tie_rate is not None:  # first: with many ties, "add rounds" (split-half) would be the wrong advice
+        total = (d.get("decided") or 0) + ties
+        checks.append({
+            "key": "ties", "label": "Ties", "value": tie_rate, "shown": _pct(tie_rate),
+            "grade": _grade(tie_rate < 0.10, tie_rate < 0.25),
+            "note": "%d of %d comparisons came back as a tie after a second, forced-choice ask; each counts half a "
+                    "win to both items. %d comparison%s needed the forced-choice ask." % (
+                        ties, total, d.get("nudged") or 0, "" if (d.get("nudged") or 0) == 1 else "s"),
+            "warning": "the judge would not choose in many comparisons, so the items may be near-identical or the "
+                       "rubric gives it nothing to choose on"})
     if order is not None:  # only measured when each pair is judged in both orders
         order_note = "Across %d pairs. The rest flipped when the texts swapped places, and count as draws." % (
             d.get("pairs_both_orders") or 0)
@@ -90,30 +108,50 @@ def judge_checks(diagnostics: dict[str, Any]) -> dict[str, Any]:
         line = "Treat with care: %s (%s %s%s). Read some comparisons before relying on this ranking." % (
             poor[0]["warning"], poor[0]["label"].lower(), poor[0]["shown"],
             "" if not more else "; %d more check%s poor" % (more, " is" if more == 1 else "s are"))
+    elif not any(c["key"] in ("order", "split") for c in graded):
+        # "Consistent" needs a consistency check (both orders, or split halves); position and length are not one.
+        grade = "caution" if caution else "good"
+        line = "Too few comparisons to check the judge's consistency yet: %s." % ", ".join(
+            _said(c, bias) for c in graded)
     elif caution:
         grade = "caution"
         line = "Mostly consistent, with %d caution%s: %s." % (
-            len(caution), "" if len(caution) == 1 else "s",
-            ", ".join("%s %s" % (c["label"].lower(), c["shown"]) for c in caution))
+            len(caution), "" if len(caution) == 1 else "s", ", ".join(_said(c, bias) for c in caution))
     else:
         grade = "good"
-        line = "The judge was consistent: %s." % ", ".join(
-            "%s %s" % (c["label"].lower(), c["shown"]) for c in graded)
+        line = "The judge was consistent: %s." % ", ".join(_said(c, bias) for c in graded)
     return {"grade": grade, "line": line, "checks": checks}
 
 
-def tiers(leaderboard: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
-    """Split a best-first leaderboard into groups the judge cannot reliably order within.
+FIRST = 0.975  # "ranks first" is said when the leader is the best in at least this share of the sampled rankings
+AMONG = 0.99  # "the best could be any of the first k": the shortest lead of the shown order that holds the best
+SPLIT = 0.975  # a line between two groups: every item above it outranks every item below it at least this often
+MOSTLY_TIED = 0.05  # under this share of pairs in a sure order, the verdict is that the items are not separated
+# From this many items, with fewer verdicts per item: the caution line. 100 since 2026-11-27 (was 200): in the full
+# grid, ranges of the truly best items held the truth 84.0% of the time at 4 rounds on 100 items (cell core/n100-r4).
+THIN_ITEMS, THIN_VERDICTS = 100, 6
 
-    A new tier starts before a row when every row above it has a rank range ending before every rank range
-    from that row down begins. A tier of one item is settled in its place.
+
+def tiers(leaderboard: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
+    """Split a best-first leaderboard into groups that stand apart.
+
+    A new group starts after a row when every item down to it outranks every item below it in at least 97.5% of
+    the sampled rankings (the row's ``p_split_below``). Rows without that chance (results computed before 0.5)
+    are split where the rank ranges above end before the rank ranges below begin. Within a group the judge's
+    verdicts do not settle the order.
     """
     n = len(leaderboard)
+    out: list[list[dict[str, Any]]] = []
+    if any(r.get("p_split_below") is not None for r in leaderboard) or n < 2:
+        for i, row in enumerate(leaderboard):
+            if not out or (leaderboard[i - 1].get("p_split_below") or 0) >= SPLIT:
+                out.append([])
+            out[-1].append(row)
+        return out
     suffix_min = [0] * (n + 1)
     suffix_min[n] = n + 1
     for i in range(n - 1, -1, -1):
         suffix_min[i] = min(suffix_min[i + 1], leaderboard[i]["rank_lo"])
-    out: list[list[dict[str, Any]]] = []
     top = 0
     for i, row in enumerate(leaderboard):
         if not out or top < suffix_min[i]:
@@ -123,7 +161,19 @@ def tiers(leaderboard: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
     return out
 
 
-IN, OUT = 0.95, 0.05  # a top-N place is settled in at >= 95% and settled out at <= 5%
+def lead_size(leaderboard: list[dict[str, Any]]) -> int | None:
+    """How many places from the top it takes to hold the best item in at least 99% of the sampled rankings
+    (each row's ``p_best_within``). None when the rows carry no chances."""
+    for k, row in enumerate(leaderboard, 1):
+        p = row.get("p_best_within")
+        if p is None:
+            return None
+        if p >= AMONG:
+            return k
+    return len(leaderboard) or None
+
+
+IN, OUT = 0.95, 0.05  # top-N: an item is "likely in" at a chance of >= 95% and "out" at <= 5%
 
 
 def display_groups(leaderboard: list[dict[str, Any]], top_n: int | None = None, live: bool = False
@@ -131,14 +181,13 @@ def display_groups(leaderboard: list[dict[str, Any]], top_n: int | None = None, 
     """The leaderboard in display groups, best first: ``[{key, label, tier, close, item_ids}]``.
 
     Top-N runs (``top_n`` below the item count, with ``p_top_n`` on every row) get at most three groups, in
-    rank order. **Close calls** is the contiguous span of ranks from the first to the last item whose chance
-    of a top-N place is between 5% and 95%. **Settled** is every item above that span (each has a chance of
-    at least 95%). Everything below the span is one **out** group. With no item in between, settled is the
-    leading run of items at 95% or more and the rest are out. Labels read "2 settled in the top 5",
+    rank order. **Likely in** (key ``settled``) is the leading run of items whose chance of a top-N place is at
+    least 95%, at most N of them. **Close calls** runs from there to the last item whose chance is above 5%.
+    Everything below is one **out** group. Labels read "2 likely in the top 5",
     "3 places left · 5 contenders" and "33 out".
 
-    Full rankings get one group per clear tier (``tiers``): a new group starts where every rank range above
-    ends before every rank range below begins. A set the judge cannot separate is honestly one group.
+    Full rankings get one group per tier (``tiers``): a new group starts where every item above outranks every
+    item below in at least 97.5% of the sampled rankings. A set the judge cannot separate is honestly one group.
 
     ``tier`` is a colour step from 1 (best) to 4; ``close`` marks the contested group.
 
@@ -151,19 +200,18 @@ def display_groups(leaderboard: list[dict[str, Any]], top_n: int | None = None, 
     if not n:
         return []
     if top_n and top_n < n and all(r.get("p_top_n") is not None for r in leaderboard):
-        open_ = [i for i, r in enumerate(leaderboard) if OUT < r["p_top_n"] < IN]
-        if open_:
-            start, end = open_[0], open_[-1] + 1
-        else:
-            start = next((i for i, r in enumerate(leaderboard) if r["p_top_n"] < IN), n)
-            end = start
+        # Likely in: the leading run of items at 95% or more, never more than N of them (with near-ties at the
+        # cut, N + 1 items can each be at 95%). Close calls run from there to the last item above 5%.
+        start = min(top_n, next((i for i, r in enumerate(leaderboard) if r["p_top_n"] < IN), n))
+        end = max([start] + [i + 1 for i, r in enumerate(leaderboard) if r["p_top_n"] > OUT])
         settled, close, out = leaderboard[:start], leaderboard[start:end], leaderboard[end:]
         left = max(0, top_n - len(settled))
         groups = [
             ("settled", "%d in the top %d so far" % (len(settled), top_n) if live else
-             "%d settled in the top %d" % (len(settled), top_n), 1, False, settled),
-            ("close", "Close behind" if live else "%d place%s left · %d contender%s" % (
-                left, "" if left == 1 else "s", len(close), "" if len(close) == 1 else "s"), 2, True, close),
+             "%d likely in the top %d" % (len(settled), top_n), 1, False, settled),
+            ("close", "Close behind" if live else ("%d place%s left · " % (left, "" if left == 1 else "s") if left
+                                                    else "") + "%d contender%s" % (
+                len(close), "" if len(close) == 1 else "s"), 2, True, close),
             ("out", "Still sorting" if live else "%d out" % len(out), 3, False, out),
         ]
     else:
@@ -197,22 +245,29 @@ def summarize(leaderboard: list[dict[str, Any]], diagnostics: dict[str, Any], fi
               top_n: int | None = None, caution: bool = True) -> str:
     """The verdict in plain words, for showing above the leaderboard.
 
-    Says how sure the ranking is without bare percentages: who is first and whether that is clear, or for a
-    top-N run which places are settled; then how many clear tiers there are. ``final=False`` prefixes "So far,".
-    When a judge check is poor the sentence never says "clearly", and with ``caution`` it adds the warning
-    (``diagnostics["reliability"]["line"]``): tight intervals from an inconsistent judge are not trustworthy.
+    Says how sure the ranking is without bare percentages: who is first and how many items could be the best,
+    or for a top-N run which items are likely in; then how many groups stand apart. ``final=False`` prefixes
+    "So far,". With ``caution`` it adds the judge warning when a judge check is poor
+    (``diagnostics["reliability"]["line"]``): tight ranges from an inconsistent judge are not trustworthy.
+    Every bar a sentence rests on is a constant of this module; ``docs/concepts/intervals.md`` has how often each
+    sentence was wrong in simulated runs.
     """
-    if not leaderboard or not diagnostics.get("decided"):
+    ties = diagnostics.get("ties") or 0
+    if not leaderboard or not (diagnostics.get("decided") or ties):
         return "No calls have been decided yet, so there is no ranking."
+    if not diagnostics.get("decided"):
+        return ("The judge called every comparison a tie, so there is no ranking: the items may be near-identical "
+                "under this rubric.")
     n = len(leaderboard)
     groups = tiers(leaderboard)
     top = leaderboard[0]
     reliability = diagnostics.get("reliability") or judge_checks(diagnostics)
-    trusted = reliability["grade"] != "poor"  # the intervals measure sampling noise, not the judge's quality
+    trusted = reliability["grade"] != "poor"  # the ranges measure the judge's consistency, not its quality
     phrase = True  # the sentence starts with our words, not an item's name
-    # Mostly tied: fewer than one pair in five is reliably ordered (their rank ranges do not overlap).
-    los = sorted(r["rank_lo"] for r in leaderboard)
-    ordered = sum(n - bisect.bisect_right(los, r["rank_hi"]) for r in leaderboard)
+    ordered = diagnostics.get("pairs_ordered")
+    if ordered is None:  # results computed before 0.5: a pair is ordered when its rank ranges do not overlap
+        los = sorted(r["rank_lo"] for r in leaderboard)
+        ordered = sum(n - bisect.bisect_right(los, r["rank_hi"]) for r in leaderboard) / max(1.0, n * (n - 1) / 2)
     shown_groups = display_groups(leaderboard, top_n)
     by_key = {g["key"]: g for g in shown_groups}
     top_n_run = top_n is not None and not shown_groups[0]["key"].startswith("tier-")
@@ -221,30 +276,46 @@ def summarize(leaderboard: list[dict[str, Any]], diagnostics: dict[str, Any], fi
         contenders = len(by_key.get("close", {}).get("item_ids", []))
         rows = {r["item_id"]: r for r in leaderboard}
         if not contenders and len(settled) >= top_n:
-            shown = _names([rows[i] for i in settled[:top_n]]) if top_n <= 5 else "see below"
-            sentence = "The top %d are settled: %s." % (top_n, shown)
+            shown = _names([rows[i] for i in settled[:top_n]]) if top_n <= 5 else "the first %d below" % top_n
+            sentence = "The top %d are likely %s." % (top_n, shown)
         elif not settled:
-            sentence = "None of the top %d places is settled yet; %d items are contesting them." % (
+            sentence = "No item is likely in the top %d yet; %d items are contesting the places." % (
                 top_n, contenders)
         else:
             left = top_n - len(settled)
-            sentence = "%d of the top %d %s settled; %d item%s contesting the last %d place%s." % (
-                len(settled), top_n, "is" if len(settled) == 1 else "are", contenders,
-                " is" if contenders == 1 else "s are", left, "" if left == 1 else "s")
-    elif n > 2 and ordered < 0.2 * n * (n - 1) / 2:
-        sentence = "The judge can't reliably separate most of these items. Add rounds or sharpen the rubric."
-    elif top["rank_hi"] == 1:
-        phrase = False
-        sentence = "%s is first, clearly." % _name(top) if trusted else "%s ranks first." % _name(top)
+            sentence = "%d item%s likely in the top %d; %d item%s %s." % (
+                len(settled), " is" if len(settled) == 1 else "s are", top_n, contenders,
+                " is" if contenders == 1 else "s are",
+                "still contesting a place" if left < 1 else "contesting the last %s" % (
+                    "place" if left == 1 else "%d places" % left))
     else:
-        phrase = False
-        k = sum(r["rank_lo"] == 1 for r in leaderboard)
-        sentence = "%s ranks first, but any of the top %d could be first." % (_name(top), max(k, 2))
-    if len(groups) > 1 and not sentence.startswith("The judge can't") and not top_n_run:
-        sentence += " %d clear tiers." % len(groups)
+        lead, p_first = lead_size(leaderboard), top.get("p_first")
+        if lead is None or p_first is None:  # results computed before 0.5: only the rank ranges to go on
+            lead, sure = sum(r["rank_lo"] == 1 for r in leaderboard), top["rank_hi"] == 1
+        else:
+            sure = p_first >= FIRST
+        tied = n > 2 and ordered < MOSTLY_TIED
+        tie_check = next((c for c in reliability["checks"] if c["key"] == "ties"), None)
+        advice = ("It called %s of comparisons a tie. Sharpen the rubric or use a stronger judge; more rounds will "
+                  "not help." % tie_check["shown"] if tie_check and tie_check["grade"] == "poor" else
+                  "Add rounds or sharpen the rubric.")
+        if tied and not sure:
+            sentence = "The judge can't reliably separate most of these items. " + advice
+        else:
+            phrase = False
+            sentence = "%s ranks first." % _name(top) if sure else (
+                "%s ranks first, but the best could be any of the first %d." % (_name(top), max(lead, 2)))
+            if len(groups) > 1:
+                sentence += " %d groups stand apart." % len(groups)
+            if tied:  # one item far ahead of a long list that is otherwise not separated
+                sentence += " The judge can't reliably separate most of the other items. " + advice
     few = sum(1 for r in leaderboard if r.get("few_verdicts"))
     if few and few < n:
         sentence += " %d item%s too few verdicts to place yet." % (few, " has" if few == 1 else "s have")
+    per_item = 2.0 * ((diagnostics.get("decided") or 0) + ties) / n
+    if n >= THIN_ITEMS and per_item < THIN_VERDICTS:
+        sentence += (" With about %d verdicts per item across %d items, the ranges of the items at the top and the "
+                     "bottom are too narrow; add rounds before relying on them." % (round(per_item), n))
     if not final:
         sentence = "So far, " + (sentence[0].lower() + sentence[1:] if phrase else sentence)
     if caution and not trusted:

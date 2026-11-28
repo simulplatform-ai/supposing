@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import inspect
+import os
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
@@ -40,8 +41,8 @@ class Ranking:
     same judge the same question. ``comparisons`` holds every
     judge call with its verdict and reasoning. ``note`` says why the run stopped early, if it did. ``cost_usd``
     is the recorded spend (zero for providers that do not report a price). ``summary`` is the verdict in plain
-    words (``supposing.summarize``). ``interval`` is the confidence level of every interval and ``n_bootstrap``
-    the number of resamples behind them. ``groups`` is the leaderboard split for display (``supposing.display_groups``). ``calls_saved`` is how many calls fewer than the fixed plan
+    words (``supposing.summarize``). ``interval`` is the level of every range and ``n_draws`` the size of
+    the sample behind them (``n_bootstrap`` is the same count under its name up to 0.4). ``groups`` is the leaderboard split for display (``supposing.display_groups``). ``calls_saved`` is how many calls fewer than the fixed plan
     (``planned_calls``) the run made, when a top-N run stopped early or the spend cap was reached.
     """
 
@@ -56,6 +57,7 @@ class Ranking:
     calls_saved: int = 0
     groups: list[dict[str, Any]] = field(default_factory=list)
     fingerprint: str = ""
+    n_draws: int = 0
 
     def top(self, n: int) -> list[dict[str, Any]]:
         """The best ``n`` leaderboard rows."""
@@ -116,9 +118,7 @@ async def run_ranking(
     cfg = config or RankConfig()
     store = store or MemoryStore()
     item_list = list(items)
-    texts = {it.id: it.text for it in item_list}
-    if len(texts) != len(item_list):
-        raise RunError("Item ids must be unique.")
+    check_items(item_list)
     if isinstance(prompt, str):
         prompt = JudgePrompt(system=prompt)
     shown = judge.as_examples(examples)
@@ -131,6 +131,15 @@ async def run_ranking(
         raise RunError(
             "This saved run was made by supposing 0.3.0 or earlier, before runs recorded what their verdicts mean, "
             "so it cannot be resumed (%d saved verdicts)." % len(stale), code="state_mismatch",
+            hint="Use a new state file or run id to start fresh; the old file is unchanged.")
+    before_ties = judge.run_fingerprint(rubric, provider, cfg.both_orders, cfg.max_chars,
+                                        system=prompt.render() if prompt else judge.SYSTEM_PROMPT,
+                                        context=context, examples=shown, no_winner=None)
+    if stale and all(c.fingerprint == before_ties for c in stale):
+        raise RunError(
+            "This saved run was made by supposing 0.4.0, which counted a judge's \"no winner\" answer as unreadable; "
+            "0.5.0 asks once more and records a tie, so its verdicts cannot be mixed in (%d saved verdicts)."
+            % len(stale), code="state_mismatch",
             hint="Use a new state file or run id to start fresh; the old file is unchanged.")
     if stale:
         raise RunError(
@@ -205,26 +214,51 @@ async def run_ranking(
     summary = report.summarize(res["leaderboard"], res["diagnostics"], top_n=top_n)
     saved = max(0, planned_calls(len(item_list), cfg) - len(comparisons))
     return Ranking(res["leaderboard"], res["diagnostics"], comparisons, note, spent(comparisons), summary,
-                   res["interval"], res["n_bootstrap"], saved, res["groups"], fingerprint)
+                   res["interval"], res["n_bootstrap"], saved, res["groups"], fingerprint, res["n_draws"])
+
+
+def _item_error(i: Any, d: Any) -> RunError:
+    if isinstance(d, os.PathLike):
+        return RunError("Item %s is a path (%s); read the files first and pass their texts, for example "
+                        "{p.name: p.read_text() for p in paths}." % (i, d), code="invalid_items")
+    return RunError("Item %s is a %s; give a text, an Item, or a dict with \"text\" (and optionally \"id\", "
+                    "\"title\" and \"context\")." % (i, type(d).__name__), code="invalid_items")
+
+
+def check_items(items: Sequence[Item]) -> None:
+    """The checks every input shape gets, before any call: each item has text that is not only whitespace, and
+    ids are unique. Raises ``RunError`` with ``code="invalid_items"``."""
+    seen: set[str] = set()
+    for it in items:
+        if not isinstance(it.text, str):
+            raise _item_error(it.id, it.text)
+        if not it.text.strip():
+            raise RunError("Item %s has no text." % it.id, code="invalid_items",
+                           hint="Remove it, or give it the text to judge.")
+        if it.id in seen:
+            raise RunError("Item ids must be unique; %s appears twice." % it.id, code="invalid_items")
+        seen.add(it.id)
 
 
 def _as_items(docs: Mapping[str, str] | Sequence[str | Item | Mapping[str, Any]]) -> list[Item]:
-    if isinstance(docs, Mapping):
-        return [Item(id=str(k), text=v, title=str(k)) for k, v in docs.items()]
     out: list[Item] = []
-    for i, d in enumerate(docs):
-        if isinstance(d, Item):
-            out.append(d)
-        elif isinstance(d, str):
-            out.append(Item(id=str(i), text=d, title=d.strip().split("\n")[0][:80]))
-        elif isinstance(d, Mapping) and isinstance(d.get("text"), str):
-            out.append(Item(id=str(d.get("id", i)), text=d["text"], title=d.get("title"), context=d.get("context")))
-        else:
-            raise RunError("Item %d is a %s; give a text, an Item, or a dict with \"text\" (and optionally \"id\", "
-                           "\"title\" and \"context\")." % (i, type(d).__name__), code="invalid_items")
-    empty = [it.id for it in out if not it.text.strip()]
-    if empty:
-        raise RunError("Item %s has no text." % empty[0], code="invalid_items")
+    if isinstance(docs, Mapping):
+        for k, v in docs.items():
+            if not isinstance(v, str):
+                raise _item_error(k, v)
+            out.append(Item(id=str(k), text=v, title=str(k)))
+    else:
+        for i, d in enumerate(docs):
+            if isinstance(d, Item):
+                out.append(d)
+            elif isinstance(d, str):
+                out.append(Item(id=str(i), text=d, title=d.strip().split("\n")[0][:80]))
+            elif isinstance(d, Mapping) and isinstance(d.get("text"), str):
+                out.append(Item(id=str(d.get("id", i)), text=d["text"], title=d.get("title"),
+                                context=d.get("context")))
+            else:
+                raise _item_error(i, d)
+    check_items(out)
     return out
 
 

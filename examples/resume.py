@@ -5,6 +5,8 @@
 ``SQLiteStore`` commits every verdict as it arrives. Running again with the same file and run id picks up
 where the last process stopped, whether it finished its rounds, crashed or was killed.
 """
+from __future__ import annotations
+
 import tempfile
 from pathlib import Path
 

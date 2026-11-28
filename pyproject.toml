@@ -1,12 +1,12 @@
 [project]
 name = "supposing"
-version = "0.4.0"
+version = "0.5.0"
 description = "Open-source document ranking with LLM judges and confidence intervals."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 authors = [{ name = "The Supposing Authors" }]
-requires-python = ">=3.12"
+requires-python = ">=3.9"
 keywords = ["document-ranking", "ranking", "llm", "llm-as-a-judge", "llm-judge", "pairwise-comparison", "confidence-intervals", "evaluation", "mcp"]
 classifiers = [
     "Development Status :: 3 - Alpha",
@@ -16,6 +16,9 @@ classifiers = [
     "Environment :: Console",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
@@ -27,7 +30,7 @@ classifiers = [
 ]
 dependencies = [
     "httpx>=0.27",
-    "numpy>=2.1",
+    "numpy>=2.0",
 ]
 
 [project.urls]
@@ -39,13 +42,13 @@ Issues = "https://github.com/simulplatform-ai/supposing/issues"
 "For agents" = "https://app.supposing.app/llms.txt"
 
 [project.optional-dependencies]
-mcp = ["mcp>=2.3"]  # `supposing mcp`: the stdio MCP server
+mcp = ["mcp>=2.3; python_version >= '3.10'"]  # `supposing mcp`: the stdio MCP server; the mcp SDK needs Python 3.10
 
 [project.scripts]
 supposing = "supposing.cli:main"
 
 [dependency-groups]
-dev = ["mcp>=2.3", "pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.8", "pyright>=1.1.390"]
+dev = ["mcp>=2.3; python_version >= '3.10'", "pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.8", "pyright>=1.1.390"]
 
 [build-system]
 requires = ["hatchling>=1.27"]  # PEP 639 licence metadata
@@ -65,7 +68,9 @@ addopts = "-m 'not stats'"  # the many-trial simulations run with `make check-st
 
 [tool.ruff]
 line-length = 120
-target-version = "py312"
+# Frozen study files: their SHA-256 sums are in the timestamped plan, so they are kept byte for byte.
+extend-exclude = ["examples/backtest_upworthy_300"]
+target-version = "py39"  # the floor in requires-python: keeps pyupgrade (UP) from re-modernising past it
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM"]
@@ -73,5 +78,5 @@ ignore = ["UP031", "E501"]
 
 [tool.pyright]
 include = ["src"]
-pythonVersion = "3.12"
+pythonVersion = "3.9"
 typeCheckingMode = "standard"

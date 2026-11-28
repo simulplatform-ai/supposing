@@ -7,6 +7,8 @@
     sp.runs.wait(run.id)
     print(sp.runs.results(run.id).summary)
 """
+from __future__ import annotations
+
 from .client import AsyncClient, Client, run_body
 from .config import DEFAULT_API_URL, config_path, read_config, remove_config, resolve, write_config
 from .errors import CloudError

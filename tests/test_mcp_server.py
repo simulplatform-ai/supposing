@@ -43,12 +43,13 @@ async def test_compare_options_locally():
                                                          "judge": MOCK})
         assert not res.is_error, text(res)
         data = res.structured_content
-        assert data["final"] and data["run"]["status"] == "done" and data["run"]["progress"]["done"] == 6
-        assert data["ranking"]["leaderboard"][0]["title"] == "option 2"
-        assert 'Top option: "option 2" (rank 1-' in text(res)
+        assert data["final"] and data["run"]["status"] == "done"
+        assert data["run"]["progress"]["done"] == 48  # 4 options: 8 verdicts per pair
+        assert data["ranking"]["leaderboard"][0]["title"] == "option 2" and data["winner"] == "option 2"
+        assert text(res).startswith("option 2 wins: the judge preferred it in ")
         res = await client.call_tool("compare_options", {"rubric": "Which is clearest?", "options": options,
                                                          "judge": MOCK, "both_orders": True})
-        assert res.structured_content["run"]["progress"]["done"] == 12  # every pair in both orders
+        assert res.structured_content["run"]["progress"]["done"] == 48  # already both orders: the same
 
 
 async def test_rank_a_sample():
@@ -142,10 +143,116 @@ async def test_context_and_examples_reach_the_local_judge(monkeypatch):
     assert seen and "BRIEF-MARK" in seen[0] and "EX-A" in seen[0]
 
 
-async def test_cloud_mode_refuses_context_for_now():
-    from supposing.mcp_server import BackendError, CloudBackend, RunSpec
+async def test_cloud_mode_sends_context_and_examples():
+    from supposing.mcp_server import CloudBackend, RunSpec
 
-    with pytest.raises(BackendError) as exc:
-        await CloudBackend(None).estimate(RunSpec("d", "r", context="x"))  # type: ignore[arg-type]
-    assert exc.value.code == "unsupported" and "--local" in (exc.value.hint or "")
+    kw = CloudBackend._kw(RunSpec("d", "r", context="brief", examples=[{"a": "x", "b": "y", "winner": "A"}]))
+    assert kw["context"] == "brief" and kw["examples"][0]["winner"] == "A"
+
+
+@pytest.mark.parametrize("n,calls", [(2, 8), (3, 24), (4, 48), (5, 20), (8, 56)])
+def test_small_comparisons_judge_every_pair_enough(n, calls):
+    from supposing.present import COMPARE_SMALL, COMPARE_VERDICTS_PER_PAIR, compare_calls, compare_settings
+
+    s = compare_settings(n)
+    assert compare_calls(n) == calls and s["both_orders"]
+    if n <= COMPARE_SMALL:
+        assert s["rounds"] * 2 == COMPARE_VERDICTS_PER_PAIR
+
+
+def test_the_winning_count_follows_the_binomial():
+    from supposing.present import head_to_head, wins_needed
+
+    assert [wins_needed(m) for m in (4, 6, 8, 10, 12)] == [None, 6, 7, 9, 10]
+    titles = {"a": "option 1", "b": "option 2", "c": "option 3"}
+
+    def calls(*records):
+        out = []
+        for x, y, xw, yw in records:
+            out += [{"item_a": x, "item_b": y, "winner_item": x}] * xw + [{"item_a": y, "item_b": x, "winner_item": y}] * yw
+        return out
+
+    h = head_to_head(calls(("a", "b", 7, 1), ("a", "c", 8, 0), ("b", "c", 5, 3)), titles)
+    assert h["winner"] == "option 1"
+    assert h["line"] == ("option 1 wins: the judge preferred it in 7 of 8 calls against option 2 and 8 of 8 calls "
+                         "against option 3.")
+    h = head_to_head(calls(("a", "b", 6, 2), ("a", "c", 8, 0), ("b", "c", 8, 0)), titles)
+    assert h["winner"] is None and h["line"] == (
+        "No clear winner: the judge did not separate option 1 and option 2 (option 1 won 6 of 8, which a judge with no "
+        "preference gives about 1 time in 3). Show both.")
+    h = head_to_head(calls(("a", "b", 4, 4)), {"a": "option 1", "b": "option 2"})
+    assert h["line"] == "No clear winner: the judge did not separate option 1 and option 2 (4 of 8 each). Show both."
+
+
+async def test_two_options_with_a_decisive_judge_name_a_winner():
+    async with local() as client:
+        res = await client.call_tool("compare_options", {"rubric": "Which is better?", "judge": MOCK,
+                                                         "options": ["Clear. [[q=0.95]]", "Vague. [[q=0.05]]"]})
+    data = res.structured_content
+    assert data["run"]["progress"]["done"] == 8 and data["winner"] == "option 1"
+    assert text(res).startswith("option 1 wins: the judge preferred it in 8 of 8 calls against option 2.")
+    assert data["head_to_head"] == [{"a": "option 1", "b": "option 2", "a_wins": 8, "b_wins": 0}]
+
+
+async def test_three_options_and_a_split_judge(monkeypatch):
+    async with local() as client:
+        res = await client.call_tool("compare_options", {"rubric": "Which is better?", "judge": MOCK, "options": [
+            "Best. [[q=0.95]]", "Middle. [[q=0.5]]", "Worst. [[q=0.05]]"]})
+        assert res.structured_content["run"]["progress"]["done"] == 24
+        assert res.structured_content["winner"] == "option 1", text(res)
+
+        # A judge that always prefers whichever text it reads first: every pair splits, so nobody wins.
+        from supposing import mcp_server
+        from supposing.providers import make_provider as real_make
+
+        monkeypatch.setattr(mcp_server, "make_provider", lambda spec: real_make(
+            {"provider": "mock", "position_bias": 50.0}))
+        res = await client.call_tool("compare_options", {"rubric": "Which is better?", "judge": MOCK,
+                                                         "options": ["One. [[q=0.5]]", "Two. [[q=0.5]]"]})
+    assert res.structured_content["winner"] is None
+    assert text(res).startswith("No clear winner: the judge did not separate option 1 and option 2 (4 of 8 each).")
+
+
+def _simulate(n: int, p_best: float, runs: int, seed: int) -> float:
+    """How often the head-to-head rule names option 1, when the judge prefers option 1 over each other option with
+    probability p_best (and is indifferent between the others), over the planned compare_options design."""
+    import random
+
+    from supposing.present import compare_settings, head_to_head
+
+    rng = random.Random(seed)
+    s = compare_settings(n)
+    per_pair = s["rounds"] * (2 if s["both_orders"] else 1)
+    ids = ["o%d" % i for i in range(n)]
+    titles = {x: "option %d" % (i + 1) for i, x in enumerate(ids)}
+    named = 0
+    for _ in range(runs):
+        calls = []
+        for i, x in enumerate(ids):
+            for y in ids[i + 1:]:
+                p = p_best if x == "o0" else 0.5
+                calls += [{"item_a": x, "item_b": y, "winner_item": x if rng.random() < p else y} for _ in range(per_pair)]
+        named += head_to_head(calls, titles)["winner"] == "option 1"
+    return named / runs
+
+
+@pytest.mark.parametrize("n", [2, 3, 4])
+def test_an_indifferent_judge_rarely_gets_a_winner(n):
+    from supposing.present import COMPARE_FALSE_WINNER, head_to_head  # noqa: F401
+
+    false_winner = sum(_simulate(n, 0.5, 2000, seed) for seed in range(3)) / 3 * n  # any option, not just option 1
+    assert false_winner <= COMPARE_FALSE_WINNER
+
+
+@pytest.mark.parametrize("n,at_least", [(2, 0.7), (3, 0.6), (4, 0.5)])
+def test_a_nine_in_ten_judge_usually_finds_the_winner_and_a_decisive_one_always(n, at_least):
+    assert _simulate(n, 0.9, 1000, seed=7) >= at_least
+    assert _simulate(n, 1.0, 50, seed=7) == 1.0
+
+
+async def test_compare_options_estimates_first():
+    async with local() as client:
+        res = await client.call_tool("compare_options", {"rubric": "x", "options": ["a", "b", "c"], "judge": MOCK,
+                                                         "estimate_only": True})
+    assert text(res).startswith("Estimate: 3 items, 24 judge calls, free") and "run" not in res.structured_content
 

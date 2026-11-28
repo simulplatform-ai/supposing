@@ -6,6 +6,8 @@ The mock judge is a fake: it prefers whichever text carries the higher hidden ``
 noise, so you can see the machinery work. Swap ``provider="mock"`` for a real one (see the README) to rank
 by an actual model's judgment.
 """
+from __future__ import annotations
+
 from supposing import rank
 
 pitches = {

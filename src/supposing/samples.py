@@ -21,7 +21,7 @@ from .ranking import Item
 
 @cache
 def _all() -> dict[str, dict[str, Any]]:
-    data = json.loads(resources.files(__package__).joinpath("samples.json").read_text(encoding="utf-8"))
+    data = json.loads(resources.files("supposing").joinpath("samples.json").read_text(encoding="utf-8"))
     return {s["id"]: s for s in data}
 
 

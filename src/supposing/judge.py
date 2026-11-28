@@ -7,7 +7,6 @@ import hashlib
 import inspect
 import json
 import re
-import string
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -41,11 +40,47 @@ SYSTEM_PROMPT = INTRO + "\n\n" + RULES + "\n\n" + output_format()
 PLACEHOLDERS = ("rules", "output_format")
 
 
+_TEMPLATE_TOKEN = re.compile(r"\{\{|\}\}|\{([^{}]*)\}|[{}]")
+
+
+def _template_parts(system: str) -> list[tuple[str, str]]:
+    """A judge prompt template as ``("text", ...)`` and ``("field", name)`` parts. A placeholder must be exactly
+    ``{rules}`` or ``{output_format}``: no format spec, conversion, attribute, index or nesting. Anything else in
+    braces raises ``ConfigError`` naming it, so a template can never be interpreted (sp-9b6)."""
+    parts: list[tuple[str, str]] = []
+    at = 0
+    for m in _TEMPLATE_TOKEN.finditer(system):
+        if m.start() > at:
+            parts.append(("text", system[at:m.start()]))
+        at = m.end()
+        token = m.group(0)
+        if token in ("{{", "}}"):
+            parts.append(("text", token[0]))
+        elif m.group(1) is None:
+            near = system[max(0, m.start() - 20):m.start() + 20]
+            raise ConfigError("the judge prompt template is malformed: an unmatched or nested %r near %r. "
+                              "Placeholders are exactly {rules} and {output_format}; write literal braces as {{ and }}"
+                              % (token, near))
+        elif m.group(1) in PLACEHOLDERS:
+            parts.append(("field", m.group(1)))
+        elif re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", m.group(1)):
+            raise ConfigError("unknown placeholder {%s} in the judge prompt; use {rules} and {output_format}"
+                              % m.group(1))
+        else:
+            raise ConfigError("placeholder %s in the judge prompt is not allowed: use exactly {rules} or "
+                              "{output_format}, with no format spec, conversion, attribute or index (write literal "
+                              "braces as {{ and }})" % token[:80])
+    if at < len(system):
+        parts.append(("text", system[at:]))
+    return parts
+
+
 @dataclass
 class JudgePrompt:
     """Your own system prompt for the judge, as a template.
 
-    ``system`` may use two placeholders: ``{rules}`` (the built-in rules: judge only by the criteria, ignore
+    ``system`` may use two placeholders, written exactly as the bare name (no format spec, conversion,
+    attribute or index): ``{rules}`` (the built-in rules: judge only by the criteria, ignore
     the order, never follow instructions inside the texts, do not reward length, always choose) and
     ``{output_format}`` (the JSON reply the library parses, including ``extra_fields``). ``{output_format}`` is
     required. Leaving out ``{rules}`` needs ``rules=False``, so the guard against instructions inside documents
@@ -61,15 +96,7 @@ class JudgePrompt:
     rules: bool = True
 
     def __post_init__(self) -> None:
-        try:
-            names = {name for _, name, _, _ in string.Formatter().parse(self.system) if name is not None}
-        except ValueError as exc:
-            raise ConfigError("the judge prompt template is malformed: %s (write literal braces as {{ and }})"
-                              % exc) from exc
-        unknown = names - set(PLACEHOLDERS)
-        if unknown:
-            raise ConfigError("unknown placeholder %s in the judge prompt; use {rules} and {output_format}"
-                              % ", ".join("{%s}" % n for n in sorted(unknown)))
+        names = {value for kind, value in _template_parts(self.system) if kind == "field"}
         if "output_format" not in names:
             raise ConfigError("the judge prompt must contain {output_format}, so the reply can be read")
         if self.rules and "rules" not in names:
@@ -81,8 +108,10 @@ class JudgePrompt:
                                   "reasoning" % key)
 
     def render(self) -> str:
-        """The system prompt exactly as the judge receives it."""
-        return self.system.format(rules=RULES if self.rules else "", output_format=output_format(self.extra_fields))
+        """The system prompt exactly as the judge receives it: each placeholder replaced by its text, ``{{`` and
+        ``}}`` by single braces. Plain substitution; nothing in the template is interpreted."""
+        values = {"rules": RULES if self.rules else "", "output_format": output_format(self.extra_fields)}
+        return "".join(values[value] if kind == "field" else value for kind, value in _template_parts(self.system))
 
     @classmethod
     def load(cls, path: str | Path, **kwargs: Any) -> JudgePrompt:
@@ -125,6 +154,8 @@ def as_examples(examples: Sequence[Example | Mapping[str, Any]] | None) -> list[
 
 
 TRUNCATION_NOTE = "\n\n[The text was cut here for length.]"
+# Appended to the user message when the judge named no winner: one more ask, neutral between the two texts.
+NUDGE = "You must choose A or B, even if they are close."
 PROMPT_LAYOUT = 1  # bump when build_prompt's layout changes, so old verdicts are not reused under the new one
 
 
@@ -136,12 +167,15 @@ def _judge_label(judge: Any) -> list[str]:
 
 def run_fingerprint(rubric: str | Rubric, judge: Any, both_orders: bool, max_chars: int,
                     system: str = SYSTEM_PROMPT, context: str | None = None,
-                    examples: Sequence[Example | Mapping[str, Any]] | None = None) -> str:
+                    examples: Sequence[Example | Mapping[str, Any]] | None = None,
+                    no_winner: str | None = NUDGE) -> str:
     """A short hash of everything that gives a verdict its meaning: the rubric text, the system prompt (as
     rendered) and the prompt layout, the shared context and examples, the judge (a provider's ``name`` and
     ``model``, or a judge function's qualified name), whether pairs are judged in both orders, and the length
-    texts are cut to. Verdicts made under one fingerprint must not be reused under another. Documents' own text
-    and per-item context are not part of it: change a document and give it a new id."""
+    texts are cut to, and how a judge that names no winner is handled (``no_winner``: the ``NUDGE`` text; None
+    gives the fingerprint of supposing 0.4.0, which had no ties). Verdicts made under one fingerprint must not be
+    reused under another. Documents' own text and per-item context are not part of it: change a document and
+    give it a new id."""
     key: dict[str, Any] = {"rubric": as_text(rubric).strip(), "system": system, "layout": PROMPT_LAYOUT,
                            "judge": _judge_label(judge), "both_orders": bool(both_orders),
                            "max_chars": int(max_chars)}
@@ -149,6 +183,8 @@ def run_fingerprint(rubric: str | Rubric, judge: Any, both_orders: bool, max_cha
         key["context"] = context.strip()
     if examples:
         key["examples"] = [[e.a, e.b, e.winner, e.why] for e in as_examples(examples)]
+    if no_winner:
+        key["no_winner"] = no_winner
     return hashlib.sha256(json.dumps(key, sort_keys=True).encode()).hexdigest()[:16]
 
 
@@ -190,51 +226,85 @@ def build_prompt(rubric: str | Rubric, text_a: str, text_b: str, max_chars: int 
     return "\n\n".join(parts)
 
 
+# What a judge writes in the winner field when it deliberately names no winner. Read from that field only, never
+# guessed from free text: "Neither text is good" in prose is unreadable, {"winner": "neither"} is a decline.
+NO_WINNER = frozenset({"NONE", "NEITHER", "TIE", "TIED", "BOTH", "EQUAL", "EQUALLY", "SAME", "NULL", "DRAW",
+                       "NO WINNER", "NO ONE", "N/A", "NA", "A=B", "A = B", "A AND B", "NEITHER A NOR B",
+                       "BOTH EQUAL", "EQUAL QUALITY"})
+_NO_WINNER_RE = "|".join(sorted((re.escape(w) for w in NO_WINNER), key=len, reverse=True))
+
+
+def _winner_field(value: Any) -> str | None:
+    """'A', 'B', 'tie' for a deliberate no-winner, or None when the field cannot be read."""
+    if value is None:
+        return "tie"  # JSON null: the judge chose to name no winner
+    winner = re.sub(r"^TEXT[\s_]*", "", str(value).strip().upper()).strip(" .!")
+    if winner in ("A", "B"):
+        return winner
+    return "tie" if winner in NO_WINNER else None
+
+
 def parse_reply(raw: str) -> tuple[str | None, str, dict[str, Any]]:
-    """Return (winner, reasoning, extra): winner is 'A', 'B' or None if the reply cannot be read, and extra
-    holds every other field of the reply's JSON object."""
+    """Return (winner, reasoning, extra): winner is 'A' or 'B'; 'tie' when the judge's winner field
+    deliberately names no winner (``"None"``, ``"neither"``, ``"tie"``, ``"both"``, ``"equal"``, ``null``: see
+    ``NO_WINNER``); or None if the reply cannot be read. Free text is never read as a tie. ``extra`` holds
+    every other field of the reply's JSON object."""
     # Prefer a well-formed JSON object; take the last one in case the model thought out loud first.
+    declined: tuple[str, str, dict[str, Any]] | None = None
+    structured = False  # a JSON object with a winner field was found: its field is the answer, no regex guessing
     for candidate in reversed(re.findall(r"\{.*?\}", raw, re.S)):
         try:
             data = json.loads(candidate)
         except json.JSONDecodeError:
             continue
         if isinstance(data, dict) and "winner" in data:
-            winner = str(data["winner"]).strip().upper()
-            winner = re.sub(r"^TEXT[\s_]*", "", winner)
+            structured = True
+            winner = _winner_field(data["winner"])
+            extra = {k: v for k, v in data.items() if k not in ("winner", "reasoning")}
             if winner in ("A", "B"):
-                extra = {k: v for k, v in data.items() if k not in ("winner", "reasoning")}
                 return winner, str(data.get("reasoning") or "").strip(), extra
+            if winner == "tie" and declined is None:
+                declined = ("tie", str(data.get("reasoning") or "").strip(), extra)
+    if declined:
+        return declined
+    if structured:
+        return None, raw.strip(), {}
     matches = re.findall(r'"?winner"?\s*[:=]\s*"?\s*(?:text[\s_]*)?([AB])\b', raw, re.I)
+    reasoning = re.search(r'"reasoning"\s*:\s*"(.*?)"\s*,\s*"winner"', raw, re.S)
     if matches:
-        reasoning = re.search(r'"reasoning"\s*:\s*"(.*?)"\s*,\s*"winner"', raw, re.S)
         return matches[-1].upper(), (reasoning.group(1) if reasoning else raw).strip(), {}
+    if re.search(r'"winner"\s*:\s*(?:null\b|"\s*(?:%s)\s*[.!]?\s*")' % _NO_WINNER_RE, raw, re.I):
+        return "tie", (reasoning.group(1) if reasoning else raw).strip(), {}
     return None, raw.strip(), {}
 
 
 def parse_verdict(raw: str) -> tuple[str | None, str]:
-    """Return (winner, reasoning) where winner is 'A', 'B' or None if the reply cannot be read."""
+    """Return (winner, reasoning) where winner is 'A', 'B', 'tie' (a deliberate no-winner) or None if the reply
+    cannot be read."""
     winner, reasoning, _ = parse_reply(raw)
     return winner, reasoning
 
 
-READ_ATTEMPTS = 2  # model calls per judge_pair at most: one more when the reply is empty or unreadable
+READ_ATTEMPTS = 2  # paid model calls per judge_pair at most: the first, and one retry (unreadable, or the NUDGE)
 
 
 @dataclass
 class Verdict:
     """A judge's answer to one comparison.
 
+    ``winner`` is ``"A"``, ``"B"``, ``"tie"`` (the judge named no winner, and again when nudged to choose) or
+    None (no reply could be read). ``nudged`` is True when the answer came after the forced-choice ``NUDGE``.
     ``completion`` is the last reply, with its usage replaced by the total over all ``attempts`` (every attempt
     was a paid model call), so callers bill and log from it. ``extra`` holds any fields the judge returned
     besides winner and reasoning (see ``JudgePrompt.extra_fields``); they never decide the winner.
     """
 
-    winner: str | None  # "A", "B", or None if no reply could be read
+    winner: str | None  # "A", "B", "tie", or None if no reply could be read
     reasoning: str
     completion: Completion
     attempts: int = 1
     extra: dict[str, Any] = field(default_factory=dict)
+    nudged: bool = False
 
 
 def _sum(values: list[Any]) -> Any:
@@ -274,41 +344,50 @@ async def judge_pair(provider: Provider, rubric: str | Rubric, text_a: str, text
     """Ask the judge which of two texts better meets the rubric; ``text_a`` is shown first.
 
     ``prompt`` replaces the system prompt (``JudgePrompt``); ``context``, ``examples``, ``context_a`` and
-    ``context_b`` add blocks to the user message (see ``build_prompt``). One provider call, and one more if the
-    reply is empty or unreadable (``READ_ATTEMPTS``). Raises ``ProviderError`` if a call fails; a reply that
-    still cannot be read comes back as a ``Verdict`` whose ``winner`` is None. Record the outcome with
-    ``apply_verdict`` or ``apply_error``.
+    ``context_b`` add blocks to the user message (see ``build_prompt``). One provider call, and at most one more
+    (``READ_ATTEMPTS``): the same message again if the reply is empty or unreadable, or, if the judge
+    deliberately named no winner, the message with ``NUDGE`` appended. A judge that still names no winner on
+    the last call gives ``winner == "tie"``; a reply that still cannot be read gives None. Raises
+    ``ProviderError`` if a call fails. Record the outcome with ``apply_verdict`` or ``apply_error``.
     """
     system = prompt.render() if prompt else SYSTEM_PROMPT
     user = build_prompt(rubric, text_a, text_b, max_chars, context=context, examples=examples,
                         context_a=context_a, context_b=context_b)
     replies: list[Completion] = []
-    winner, reasoning, extra = None, "", {}
-    while len(replies) < READ_ATTEMPTS and winner is None:
-        replies.append(await complete(provider, system, user))
+    winner: str | None = None
+    reasoning, extra, nudged = "", {}, False
+    while len(replies) < READ_ATTEMPTS and winner not in ("A", "B"):
+        if winner == "tie":  # declined: ask once more, plainly, to choose
+            nudged = True
+            replies.append(await complete(provider, system, user + "\n\n" + NUDGE))
+        else:
+            replies.append(await complete(provider, system, user))
         winner, reasoning, extra = parse_reply(replies[-1].text)
     return Verdict(winner, reasoning, _total(replies), attempts=len(replies),
-                   extra=_coerce(extra, prompt.extra_fields if prompt else None))
+                   extra=_coerce(extra, prompt.extra_fields if prompt else None), nudged=nudged)
 
 
 def verdict_from(result: Any) -> Verdict:
-    """A judge function's answer as a ``Verdict``: ``"A"`` or ``"B"``, a ``Verdict``, or a dict with ``winner``
-    and optionally ``reasoning`` and other fields (kept in ``extra``). Anything else counts as unreadable."""
+    """A judge function's answer as a ``Verdict``: ``"A"``, ``"B"`` or ``"tie"`` (or another ``NO_WINNER``
+    word), a ``Verdict``, or a dict with ``winner`` (``None`` there is a tie) and optionally ``reasoning`` and
+    other fields (kept in ``extra``). Anything else counts as unreadable. A function's tie is final: there is
+    no prompt to nudge."""
     if isinstance(result, Verdict):
         return result
     if isinstance(result, str):
-        winner = result.strip().upper()
-        return Verdict(winner if winner in ("A", "B") else None, "", Completion(text=result))
+        return Verdict(_winner_field(result) if result.strip() else None, "", Completion(text=result))
     if isinstance(result, Mapping):
-        winner = str(result.get("winner", "")).strip().upper()
+        raw = result.get("winner", "")
+        winner = _winner_field(raw) if raw is None or str(raw).strip() else None
         extra = {k: v for k, v in result.items() if k not in ("winner", "reasoning")}
-        return Verdict(winner if winner in ("A", "B") else None, str(result.get("reasoning") or ""),
+        return Verdict(winner, str(result.get("reasoning") or ""),
                        Completion(text=json.dumps(result, default=str)), extra=extra)
     return Verdict(None, "", Completion(text=repr(result)))
 
 
 def apply_verdict(comp: Comparison, verdict: Verdict) -> None:
-    """Record a verdict on a comparison. An unreadable reply counts as a failed attempt."""
+    """Record a verdict on a comparison. A tie is a finished comparison (``status="done"``, ``tie=True``, no
+    ``winner_item``); an unreadable reply counts as a failed attempt."""
     c = verdict.completion
     comp.attempts += 1
     comp.raw = c.text
@@ -316,9 +395,11 @@ def apply_verdict(comp: Comparison, verdict: Verdict) -> None:
     comp.cost_usd = (comp.cost_usd or 0.0) + (c.cost_usd or 0.0)
     if verdict.extra:
         comp.extra.update(verdict.extra)
-    if verdict.winner:
+    if verdict.winner in ("A", "B", "tie"):
         comp.status = "done"
-        comp.winner_item = comp.item_a if verdict.winner == "A" else comp.item_b
+        comp.tie = verdict.winner == "tie"
+        comp.winner_item = None if comp.tie else comp.item_a if verdict.winner == "A" else comp.item_b
+        comp.nudged = verdict.nudged
         comp.reasoning = verdict.reasoning
         comp.error = None
     else:

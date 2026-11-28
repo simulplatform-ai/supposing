@@ -2,18 +2,26 @@
 are still reachable, and ``to_dict()`` returns exactly what the API sent."""
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any
+from typing import Any, Generic, TypeVar
+
+T = TypeVar("T")
 
 FINISHED = ("done", "failed", "canceled")
+
+
+_FRACTION = re.compile(r"\.(\d+)")
 
 
 def _dt(v: Any) -> datetime | None:
     if not v:
         return None
+    # Before Python 3.11, fromisoformat takes no "Z" and only 3 or 6 fraction digits: pad or cut to 6.
+    text = _FRACTION.sub(lambda m: "." + m.group(1)[:6].ljust(6, "0"), str(v).replace("Z", "+00:00"), count=1)
     try:
-        return datetime.fromisoformat(str(v).replace("Z", "+00:00"))
+        return datetime.fromisoformat(text)
     except ValueError:
         return None
 
@@ -27,7 +35,7 @@ class _Model:
 
 
 @dataclass
-class Page[T]:
+class Page(Generic[T]):
     data: list[T]
     next_cursor: str | None
 
@@ -100,13 +108,17 @@ class Estimate(_Model):
     billed: bool = False  # paid from the workspace's credit (our model key); own-key, mock and claude_cli are not
     price_tier: str | None = None
     price_per_call_usd: float | None = None
+    pricing: str | None = None  # billed runs: tiers or tokens (the model's list price plus usage_fee_pct)
+    est_cost_usd_expected: float | None = None  # token pricing: about what it costs; est_cost_usd is the most
+    usage_fee_pct: float | None = None
 
     @classmethod
     def parse(cls, d: dict[str, Any]) -> Estimate:
         return cls(d, d.get("type") or "ranking", int(d.get("n_items") or 0), int(d.get("min_calls") or 0),
                    int(d.get("max_calls") or 0), int(d.get("est_input_tokens") or 0),
                    int(d.get("est_output_tokens") or 0), d.get("est_cost_usd"), d.get("est_cost_usd_min"),
-                   d.get("est_seconds"), bool(d.get("billed")), d.get("price_tier"), d.get("price_per_call_usd"))
+                   d.get("est_seconds"), bool(d.get("billed")), d.get("price_tier"), d.get("price_per_call_usd"),
+                   d.get("pricing"), d.get("est_cost_usd_expected"), d.get("usage_fee_pct"))
 
     def describe(self) -> str:
         """One line for a person: items, calls and money."""
@@ -118,6 +130,10 @@ class Estimate(_Model):
         elif self.billed and self.price_per_call_usd is not None:
             cost = "up to %s of credit at %s a call (%s tier)" % (
                 _money(hi), _money(self.price_per_call_usd, exact=True), self.price_tier or "?")
+        elif self.billed and self.pricing == "tokens":
+            cost = "about %s, at most %s of credit with retries (model price + %d%%)" % (
+                _money(self.est_cost_usd_expected if self.est_cost_usd_expected is not None else hi), _money(hi),
+                round((self.usage_fee_pct or 0) * 100))
         elif hi == 0:
             cost = "free"
         elif lo is not None and _money(lo) != _money(hi):
@@ -197,7 +213,8 @@ class PriceTier(_Model):
 
 @dataclass
 class Pricing(_Model):
-    """What a judge call costs on our model key, by tier. ``provisional``: prices may still change."""
+    """What billed runs cost on our model key: by tier (``pricing`` tiers), or the model's list price plus a usage fee
+    (``pricing`` tokens: ``fees``, ``models``, ``example``). ``provisional``: prices may still change."""
     provisional: bool
     unit_chars: int  # about this many characters of English text: both items, rubric and instructions together
     free_grant_usd: float
@@ -205,12 +222,17 @@ class Pricing(_Model):
     max_topup_usd: int
     tiers: list[PriceTier]
     unit_bytes: int = 0  # what a call is counted in: UTF-8 bytes of everything the judge reads
+    pricing: str = "tiers"
+    fees: dict[str, Any] | None = None  # usage_fee_pct, processing_pct, processing_usd, examples
+    models: list[dict[str, Any]] = field(default_factory=list)  # id, name, level, usd_per_mtok_input/output
+    example: dict[str, Any] | None = None  # model, items, rounds, calls, words_per_item, expected_usd, max_usd
 
     @classmethod
     def parse(cls, d: dict[str, Any]) -> Pricing:
         return cls(d, bool(d.get("provisional")), int(d.get("unit_chars") or 0), float(d.get("free_grant_usd") or 0),
                    int(d.get("min_topup_usd") or 0), int(d.get("max_topup_usd") or 0),
-                   [PriceTier.parse(t) for t in d.get("tiers") or []], int(d.get("unit_bytes") or 0))
+                   [PriceTier.parse(t) for t in d.get("tiers") or []], int(d.get("unit_bytes") or 0),
+                   d.get("pricing") or "tiers", d.get("fees"), list(d.get("models") or []), d.get("example"))
 
 
 @dataclass
@@ -306,13 +328,17 @@ class LeaderboardEntry(_Model):
     losses: int
     p_top_n: float | None
     source_id: str | None = None
+    ties: int = 0  # comparisons the judge called a tie; each counts half a win
+    p_first: float | None = None  # the chance this item is the best
+    open_end: str | None = None  # "high" (unbeaten) or "low" (winless): that end of the rating range rests on judgement
 
     @classmethod
     def parse(cls, d: dict[str, Any]) -> LeaderboardEntry:
         return cls(d, str(d["item_id"]), d.get("title") or str(d["item_id"]), int(d["rank"]),
                    int(d.get("rank_lo", d["rank"])), int(d.get("rank_hi", d["rank"])), float(d["rating"]),
                    float(d.get("rating_lo", d["rating"])), float(d.get("rating_hi", d["rating"])),
-                   int(d.get("wins") or 0), int(d.get("losses") or 0), d.get("p_top_n"), d.get("source_id"))
+                   int(d.get("wins") or 0), int(d.get("losses") or 0), d.get("p_top_n"), d.get("source_id"),
+                   int(d.get("ties") or 0), d.get("p_first"), d.get("open_end"))
 
 
 @dataclass
@@ -363,10 +389,13 @@ class Comparison(_Model):
     cost_usd: float | None
     source_id_a: str | None = None
     source_id_b: str | None = None
+    tie: bool = False  # done with no winner: the judge declined to choose, even when asked again
+    nudged: bool = False
 
     @classmethod
     def parse(cls, d: dict[str, Any]) -> Comparison:
         return cls(d, str(d["id"]), int(d.get("round") or 0), str(d.get("item_a")), str(d.get("item_b")),
                    d.get("title_a") or "", d.get("title_b") or "", d.get("status") or "",
                    str(d["winner_item"]) if d.get("winner_item") else None, d.get("reasoning"), d.get("error"),
-                   d.get("cost_usd"), d.get("source_id_a"), d.get("source_id_b"))
+                   d.get("cost_usd"), d.get("source_id_a"), d.get("source_id_b"), bool(d.get("tie")),
+                   bool(d.get("nudged")))

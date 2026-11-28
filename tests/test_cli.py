@@ -298,11 +298,22 @@ def test_context_examples_and_system_reach_the_judge(docs, capsys, tmp_path, mon
     assert code == 2 and json.loads(out)["error"]["code"] == "invalid_file"
 
 
-def test_run_refuses_local_only_judge_settings(api, docs, capsys, monkeypatch):
+def test_run_sends_context_examples_and_system(api, docs, capsys, monkeypatch, tmp_path):
     monkeypatch.setenv("SUPPOSING_API_KEY", KEY)
-    code, out, _ = run_cli(capsys, "run", str(docs), "--rubric", "x", "--context", "brief", "--json")
+    ex = tmp_path / "past.jsonl"
+    ex.write_text(json.dumps({"a": "A text", "b": "B text", "winner": "B"}) + "\n")
+    system = tmp_path / "s.md"
+    system.write_text("Judge as an editor.\n{rules}\n{output_format}")
+    code, out, _ = run_cli(capsys, "run", str(docs), "--rubric", "x", "--judge", "mock", "--context", "For nurses.",
+                           "--examples", str(ex), "--system", str(system), "--dry-run", "--json")
+    assert code == 0, out
+    body = json.loads(next(r for r in reversed(api.requests) if r.url.path == "/v1/runs/estimate").content)
+    assert body["ranking"]["context"] == "For nurses."
+    assert body["ranking"]["examples"] == [{"a": "A text", "b": "B text", "winner": "B"}]
+    assert body["ranking"]["system"].startswith("Judge as an editor.")
+    code, out, _ = run_cli(capsys, "run", str(docs), "--rubric", "x", "--max-calls", "5", "--json")
     err = json.loads(out)["error"]
-    assert code == 2 and err["code"] == "unsupported" and "supposing rank" in err["hint"] and not api.datasets
+    assert code == 2 and err["code"] == "unsupported" and "--max-cost" in err["hint"]
 
 
 def test_max_calls_caps_an_unpriced_run(docs, capsys, tmp_path):
@@ -384,6 +395,7 @@ def test_every_command_takes_json():
 def test_mcp_without_the_extra_says_how_to_install(capsys, monkeypatch):
     import sys
 
+    monkeypatch.setattr("supposing.cli.MCP_MIN_PYTHON", (3, 0))
     monkeypatch.setitem(sys.modules, "supposing.mcp_server", None)  # importing it now raises ImportError
     code, out, _ = run_cli(capsys, "mcp", "--json")
     err = json.loads(out)["error"]
@@ -398,8 +410,17 @@ def test_mcp_passes_mode_and_args(capsys, monkeypatch):
     fake = types.ModuleType("supposing.mcp_server")
     fake.main = lambda argv: seen.append(argv) or 0  # type: ignore[attr-defined]
     monkeypatch.setitem(sys.modules, "supposing.mcp_server", fake)
+    monkeypatch.setattr("supposing.cli.MCP_MIN_PYTHON", (3, 0))
     assert run_cli(capsys, "mcp", "--local")[0] == 0
     assert seen == [["--local"]]
+
+
+def test_mcp_on_a_python_too_old_for_the_sdk_says_what_to_run(capsys, monkeypatch):
+    monkeypatch.setattr("supposing.cli.MCP_MIN_PYTHON", (99, 0))
+    code, _, err = run_cli(capsys, "mcp")
+    assert code == 2
+    assert err.strip().splitlines() == [err.strip()]  # one line
+    assert "Python 99.0 or later" in err and "uvx --python 3.12 'supposing[mcp]' mcp" in err
 
 
 def test_criteria_is_not_a_flag(tmp_path):
@@ -509,6 +530,10 @@ def test_billing_commands(api, capsys, monkeypatch):
     assert code == 0 and json.loads(out)["balance_usd"] == 2.0
     code, out, _ = run_cli(capsys, "billing")
     assert code == 0 and "Balance $2.00" in out and "supposing billing topup <10|25|50>" in out
+    assert "Plan: Pay as you go" in out and "datasets            4 of 20" in out
+    assert "rankings this month 3 of 50" in out and "https://app.test/billing?upgrade=1" in out
+    code, out, err = run_cli(capsys, "billing", "subscribe")
+    assert code == 0 and out.strip() == "https://checkout.test/cs_sub" and "Subscription" in err
     code, out, _ = run_cli(capsys, "billing", "ledger", "--json")
     assert code == 0 and json.loads(out)["data"][0]["kind"] == "grant"
     code, out, err = run_cli(capsys, "billing", "topup", "10")
@@ -531,6 +556,23 @@ def test_pricing_needs_no_key(api, capsys):
     assert "24,000 bytes" in out
     code, out, _ = run_cli(capsys, "pricing", "--json")
     assert json.loads(out)["tiers"][0]["price_per_call_usd"] == 0.004
+
+
+def test_pricing_under_token_pricing_lists_model_prices_and_fees(api, capsys):
+    api.pricing = {"provisional": False, "unit_chars": 24000, "unit_bytes": 24000, "free_grant_usd": 0,
+                   "min_topup_usd": 3, "max_topup_usd": 1000, "tiers": [], "pricing": "tokens",
+                   "fees": {"usage_fee_pct": 0.06, "processing_pct": 0.03, "processing_usd": 0.3,
+                            "examples": [{"paid_usd": 3, "credit_usd": 2.62}, {"paid_usd": 10, "credit_usd": 9.42}]},
+                   "models": [{"id": "anthropic/claude-haiku-5.5", "name": "Claude Haiku 5.5", "level": "quick",
+                               "usd_per_mtok_input": 1.0, "usd_per_mtok_output": 5.0}],
+                   "example": {"model": "anthropic/claude-haiku-5.5", "items": 40, "rounds": 8, "calls": 160,
+                               "words_per_item": 500, "expected_usd": 0.95, "max_usd": 1.9}}
+    code, out, _ = run_cli(capsys, "pricing")
+    assert code == 0 and "anthropic/claude-haiku-5.5" in out and "$1.00" in out and "$5.00" in out
+    assert "Usage fee:  6% on top of the model's list price" in out
+    assert "a payment buys (paid - $0.30) / 1.03 of credit ($3.00 buys $2.62, $10.00 buys $9.42)" in out and "about $0.95, at most $1.90" in out
+    code, out, _ = run_cli(capsys, "pricing", "--json")
+    assert json.loads(out)["fees"]["usage_fee_pct"] == 0.06
 
 
 def test_billed_estimate_shows_price_and_balance_after(api, docs, capsys, monkeypatch):

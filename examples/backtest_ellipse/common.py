@@ -83,7 +83,7 @@ def spearman(a: list[float], b: list[float]) -> float:
     ma, mb = sum(ra) / n, sum(rb) / n
     sa = sum((x - ma) ** 2 for x in ra) ** 0.5
     sb = sum((y - mb) ** 2 for y in rb) ** 0.5
-    return sum((x - ma) * (y - mb) for x, y in zip(ra, rb, strict=True)) / (sa * sb) if sa and sb else float("nan")
+    return sum((x - ma) * (y - mb) for x, y in zip(ra, rb)) / (sa * sb) if sa and sb else float("nan")
 
 
 def interval(fn, n: int, reps: int, seed: int = 1) -> tuple[float, float]:
@@ -113,7 +113,8 @@ def agreement(pred: list[float], human: list[float]) -> dict:
 def ratings_from(items: list[Item], verdicts: list[dict], seed: int) -> dict[str, float]:
     """Fit the engine's ratings to recorded verdicts, with no judge calls."""
     comps = [Comparison(id="v%d" % i, round=v["round"], pair_id=v["pair_id"], item_a=v["a"], item_b=v["b"],
-                        status="done", winner_item=v["winner"]) for i, v in enumerate(verdicts)]
+                        status="done", winner_item=v["winner"], tie=bool(v.get("tie")))
+             for i, v in enumerate(verdicts)]
     board = supposing.results(items, comps, seed=seed)["leaderboard"]
     return {e["item_id"]: e["rating"] for e in board}
 
@@ -127,8 +128,9 @@ async def judge_pairs(items: list[Item], rubric: str, provider, cfg: RankConfig,
     ranking = await run_ranking(items, rubric, provider, cfg, SQLiteStore(store_path), run_id=run_id,
                                 concurrency=concurrency, on_progress=progress)
     print(file=sys.stderr)
-    return [{"round": c.round, "pair_id": c.pair_id, "a": c.item_a, "b": c.item_b, "winner": c.winner_item}
-            for c in ranking.comparisons if c.winner_item]
+    return [{"round": c.round, "pair_id": c.pair_id, "a": c.item_a, "b": c.item_b, "winner": c.winner_item,
+             **({"tie": True} if c.tie else {})}
+            for c in ranking.comparisons if c.winner_item or c.tie]
 
 
 async def score_alone(items: list[Item], rubric: str, provider, top: int, cache: Path, concurrency: int

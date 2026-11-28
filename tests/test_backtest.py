@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import hashlib
 import math
 import random
@@ -49,7 +51,7 @@ def corpus(n=80, seed=0, shuffle=False):
     if shuffle:
         values = list(outcomes.values())
         random.Random(seed).shuffle(values)
-        outcomes = dict(zip(outcomes, values, strict=True))
+        outcomes = dict(zip(outcomes, values))
     return items, outcomes
 
 
@@ -113,3 +115,68 @@ async def test_shuffled_outcomes_give_no_reliable_improvement():
         tuning = await tune(items, outcomes, [BASE, EVIDENCE], FeatureJudge(), seed=seed, test_pairs=10)
         chosen += tuning.chosen != 0
     assert chosen <= 3, "a candidate was chosen in %d of 30 null runs" % chosen
+
+
+class CountingJudge:
+    name = "count"
+    model = "count"
+
+    def __init__(self):
+        self.calls = 0
+
+    async def complete(self, system, user):
+        self.calls += 1
+        return Completion('{"reasoning": "r", "winner": "A"}')
+
+    async def close(self):
+        pass
+
+
+def test_continuous_outcomes_split_into_train_and_test_across_the_range():
+    ids = ["d%02d" % i for i in range(30)]
+    outcomes = {i: random.Random(k).random() for k, i in enumerate(ids)}
+    sp = train_test_split(ids, outcomes, test_share=0.4)
+    assert len(sp.test) == 12 and len(sp.train) == 18
+    ordered = sorted(ids, key=outcomes.get)
+    for third in (ordered[:10], ordered[10:20], ordered[20:]):  # every part of the range is in both sides
+        assert set(third) & set(sp.test) and set(third) & set(sp.train)
+
+
+@pytest.mark.parametrize("make", [lambda k: int(k < 12), lambda k: k % 5 + 1], ids=["binary", "1-5"])
+def test_discrete_outcomes_keep_their_proportions(make):
+    ids = ["d%02d" % i for i in range(30)]
+    outcomes = {i: make(k) for k, i in enumerate(ids)}
+    sp = train_test_split(ids, outcomes, test_share=0.4)
+    assert len(sp.test) == 12
+    for level in set(outcomes.values()):
+        members = [i for i in ids if outcomes[i] == level]
+        assert abs(sum(i in sp.test for i in members) - 0.4 * len(members)) <= 1
+
+
+async def test_tune_with_continuous_outcomes_has_a_test_split():
+    items = [Item(id="d%02d" % i, text="text %d" % i) for i in range(30)]
+    outcomes = {it.id: random.Random(k).random() for k, it in enumerate(items)}
+    judge = CountingJudge()
+    t = await tune(items, outcomes, [BASE, EVIDENCE], judge, train_pairs=20, test_pairs=20)
+    assert len(t.split.test) == 12 and t.test["pairs"] == 20
+    assert "base" in t.test
+
+
+async def test_a_split_with_no_test_pairs_is_refused_before_any_call():
+    items = [Item(id="d%02d" % i, text="text %d" % i) for i in range(6)]
+    outcomes = {it.id: float(k < 3) for k, it in enumerate(items)}
+    judge = CountingJudge()
+    with pytest.raises(ValueError, match="test_share") as err:
+        await tune(items, outcomes, [BASE], judge, test_share=0.05, train_pairs=5, test_pairs=5)
+    assert judge.calls == 0
+    assert "outcomes" not in str(err.value).split(":")[0]  # says what is wrong: the split, not the outcomes
+
+
+def test_backtest_with_continuous_outcomes():
+    ids = ["d%02d" % i for i in range(20)]
+    outcomes = {i: k / 7.0 for k, i in enumerate(ids)}
+    board = [{"item_id": i, "rank": 20 - k} for k, i in enumerate(ids)]  # perfectly ordered
+    out = backtest(board, outcomes)
+    assert out["auc"] == 1.0 and out["n"] == 20
+    assert out["top_k"] >= 2  # not just the single best value
+    assert "Of the 1 best" not in out["line"]

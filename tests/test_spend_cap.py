@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import pytest
 
 from supposing import Item, RankConfig, next_action, plan_round, run_ranking

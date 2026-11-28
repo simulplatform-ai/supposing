@@ -7,6 +7,8 @@ plan the next round, or stop. ``plan_round`` is deterministic, so any process ho
 the same plan. Here one loop plays every role; in production each step could run on a different machine,
 with the rows in a database.
 """
+from __future__ import annotations
+
 import asyncio
 
 from supposing import (

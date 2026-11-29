@@ -191,6 +191,11 @@ def estimate_line(est: dict[str, Any]) -> str:
         about = est.get("est_cost_usd_expected")
         cost = "about %s, at most %s of credit with retries (model price + %d%%)" % (
             _money(about if about is not None else top), _money(top), round((est.get("usage_fee_pct") or 0) * 100))
+    elif est.get("billed") and est.get("pricing") == "catalogue":
+        # Catalogue pricing: the model's own price per token, fixed when the run starts; at most is the hold.
+        about = est.get("est_cost_usd_expected")
+        cost = "about %s, at most %s of credit (prices fixed for this run)" % (
+            _money(about if about is not None else top), _money(top))
     elif top == 0:
         cost = "free"
     elif low is not None and _money(low) != _money(top):

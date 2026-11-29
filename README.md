@@ -83,6 +83,8 @@ No documents to hand? `supposing.samples` has two datasets to try: `samples.item
 
 More in [`examples/`](https://github.com/simulplatform-ai/supposing/tree/main/examples): resuming a run, driving it step by step, and writing your own judge. Each one runs with `uv run examples/<name>.py` and no key.
 
+Questions? Ask in the [Discord](https://discord.gg/PJQGNPXCZ6).
+
 ## Real judges
 
 | `provider` | Needs |

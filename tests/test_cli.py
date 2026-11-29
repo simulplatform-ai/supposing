@@ -147,7 +147,7 @@ def test_judge_levels_model_ids_and_providers(api, docs, capsys, monkeypatch):
 
     assert local()[1]["estimate"]["judge"] == {"provider": "openrouter", "model": "anthropic/claude-haiku-5.5",
                                                "level": "quick"}
-    assert local("--judge", "thorough")[1]["estimate"]["judge"]["model"] == "anthropic/claude-sonnet-5.5"
+    assert local("--judge", "thorough")[1]["estimate"]["judge"]["model"] == "anthropic/claude-opus-5.5"
     assert local("--judge", "openai/gpt-6-luna")[1]["estimate"]["judge"] == {
         "provider": "openrouter", "model": "openai/gpt-6-luna", "level": None}
     assert local("--judge", "claude_cli", "--model", "sonnet")[1]["estimate"]["judge"]["model"] == "sonnet"
@@ -573,6 +573,32 @@ def test_pricing_under_token_pricing_lists_model_prices_and_fees(api, capsys):
     assert "a payment buys (paid - $0.30) / 1.03 of credit ($3.00 buys $2.62, $10.00 buys $9.42)" in out and "about $0.95, at most $1.90" in out
     code, out, _ = run_cli(capsys, "pricing", "--json")
     assert json.loads(out)["fees"]["usage_fee_pct"] == 0.06
+
+
+def test_pricing_and_models_under_catalogue_pricing(api, capsys, monkeypatch):
+    api.pricing = {"provisional": False, "unit_chars": 24000, "unit_bytes": 24000, "free_grant_usd": 0,
+                   "min_topup_usd": 3, "max_topup_usd": 1000, "tiers": [], "pricing": "catalogue", "fees": None,
+                   "models": [{"id": "mistralai/mistral-nemo", "name": "Mistral Nemo", "level": "economy",
+                               "vendor": "Mistral", "open_weights": True, "default": True,
+                               "usd_per_mtok_input": 0.0377, "usd_per_mtok_output": 0.039, "example_usd": 0.0102},
+                              {"id": "anthropic/claude-haiku-5.5", "name": "Claude Haiku 5.5", "level": "quick",
+                               "vendor": "Anthropic", "open_weights": False, "default": True,
+                               "usd_per_mtok_input": 0.13, "usd_per_mtok_output": 0.65, "example_usd": 0.0669}],
+                   "example": {"model": "anthropic/claude-haiku-5.5", "items": 40, "rounds": 8, "calls": 160,
+                               "words_per_item": 500, "expected_usd": 0.0669, "max_usd": 0.19}}
+    code, out, _ = run_cli(capsys, "pricing")
+    assert code == 0 and "mistralai/mistral-nemo *" in out and "$0.0377" in out and "$0.65" in out
+    assert "open weights" in out and "no usage fee from us" in out and "$1 buys $1 of credit" in out
+    assert "about $0.07, at most $0.19" in out and "Usage fee" not in out
+    option = {"id": "mistralai/mistral-nemo", "name": "Mistral Nemo", "level": "economy", "recommended": True,
+              "open_weights": True, "usd_per_mtok_input": 0.0377, "usd_per_mtok_output": 0.039,
+              "price_per_call_usd": 0.00005, "available": True}
+    monkeypatch.setenv("SUPPOSING_API_KEY", KEY)
+    api.models_body = {"pricing": "catalogue", "levels": [option], "catalogue": [option], "data": [], "local": [],
+                       "default": "quick", "paid_by": "credit", "next_cursor": None}
+    code, out, _ = run_cli(capsys, "models")
+    assert code == 0 and "economy" in out and "$0.0377 / $0.039" in out and "open weights" in out
+    assert "own OpenRouter key" in out
 
 
 def test_billed_estimate_shows_price_and_balance_after(api, docs, capsys, monkeypatch):

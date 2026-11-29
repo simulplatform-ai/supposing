@@ -1,6 +1,6 @@
 """The judge, in the words the web app, the API, the CLI and the MCP tools share (DESIGN.md 4.13).
 
-A judge is a string: a level (``quick``, the default, ``balanced`` or ``thorough``), an OpenRouter model id
+A judge is a string: a level (``quick``, the default, ``economy``, ``balanced`` or ``thorough``), an OpenRouter model id
 (it contains a ``/``), ``mock`` (free, made-up verdicts) or ``claude_cli`` (your Claude subscription, on your
 own machine only). The levels name the same models as the API's ``LEVEL_MODELS``.
 """
@@ -10,16 +10,17 @@ import difflib
 from typing import Any
 
 LEVELS: dict[str, str] = {
+    "economy": "mistralai/mistral-nemo",
     "quick": "anthropic/claude-haiku-5.5",
-    "balanced": "google/gemini-3.8-flash",
-    "thorough": "anthropic/claude-sonnet-5.5",
+    "balanced": "anthropic/claude-sonnet-5.5",
+    "thorough": "anthropic/claude-opus-5.5",
 }
 DEFAULT_JUDGE = "quick"
 PROVIDER_JUDGES = ("mock", "claude_cli")  # provider names that are judges on their own, in the API too
 LOCAL_PROVIDERS = ("anthropic", "openai_compat")  # judges only `supposing rank` can use
 PROVIDER_DEFAULT_MODEL = {"mock": "mock", "claude_cli": "haiku"}
 
-JUDGE_HELP = ("quick (the default), balanced, thorough, or an OpenRouter model id such as "
+JUDGE_HELP = ("quick (the default), economy, balanced, thorough, or an OpenRouter model id such as "
               "anthropic/claude-opus-5.5. On your own machine only: mock (free, made-up verdicts, for trying "
               "things) and claude_cli (your Claude subscription).")
 
@@ -52,7 +53,7 @@ def parse_judge(value: str | None, model: str | None = None, local: bool = False
     near = difflib.get_close_matches(v, [*LEVELS, *PROVIDER_JUDGES, *LOCAL_PROVIDERS], n=1, cutoff=0.6)
     if near:
         raise JudgeError("Unknown judge %r. Did you mean %s?" % (v, near[0]))
-    raise JudgeError("Unknown judge %r. Use quick, balanced, thorough, an OpenRouter model id like "
+    raise JudgeError("Unknown judge %r. Use quick, economy, balanced, thorough, an OpenRouter model id like "
                      "anthropic/claude-haiku-5.5, mock or claude_cli." % v)
 
 

@@ -29,6 +29,9 @@ def make_provider(spec: dict[str, Any]) -> Provider:
             zero_data_retention=bool(spec.get("zero_data_retention")),
             temperature=spec.get("temperature"),
             headers=spec.get("headers"),
+            max_price=spec.get("max_price"),
+            quantizations=spec.get("quantizations"),
+            reasoning=spec.get("reasoning"),
             **({"max_tokens": int(spec["max_tokens"])} if spec.get("max_tokens") else {}),
         )
     if kind == "openai_compat":

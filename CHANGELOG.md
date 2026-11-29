@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.0 (2026-11-28)
+
+### Added
+
+- **`economy`, a fourth judge level: Mistral Nemo** (`mistralai/mistral-nemo`), the cheapest. `--judge economy` works with `supposing run` and `supposing rank`, as `judge="economy"` in Python and in the MCP tools. Its quality is not measured: our published accuracy results were measured with Claude Haiku and Claude Opus.
+- **`supposing models` and `supposing pricing` show the hosted model catalogue** when the service prices by it: each model's level, its price per million tokens read and written, what a comparison and the run cost, and which models have open weights. Any other model runs on your own OpenRouter key, with no usage fee. Tier and token pricing print as before.
+- **OpenRouter routing options** for `make_provider({"provider": "openrouter", ...})` and `providers.openrouter(...)`: `max_price` (OpenRouter's price ceiling per million tokens), `quantizations` (the host quantisations allowed) and `reasoning` (for example `{"effort": "none"}`). Unset, requests are as before.
+
+### Changed
+
+- **`balanced` is now Claude Sonnet 5.5 and `thorough` Claude Opus 5.5** (`anthropic/claude-sonnet-5.5`, `anthropic/claude-opus-5.5`; were Gemini 3.8 Flash and Claude Sonnet 5.5). `quick` stays Claude Haiku 5.5. Local runs (`supposing rank`, `rank(judge=...)`) pick the new models from this release; cloud runs already do, because the service resolves the level.
+
 ## 0.5.0 (2026-11-28)
 
 ### Breaking

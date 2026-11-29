@@ -195,6 +195,8 @@ class FakeAPI:
             return httpx.Response(200, json=self._ds(parts[1]))
         if parts == ["models"]:
             self.models_params = dict(req.url.params)
+            if getattr(self, "models_body", None):
+                return httpx.Response(200, json=self.models_body)
             lv = [{"id": k, "name": k.title(), "provider": "Anthropic", "judge": _judge(k), "level": k,
                    "recommended": k == "quick", "tier": "economy", "price_per_call_usd": PRICE, "zdr": True,
                    "available": True, "unavailable_reason": None, "action": None,

@@ -115,7 +115,8 @@ def build_parser() -> argparse.ArgumentParser:
         prog="supposing", formatter_class=argparse.RawDescriptionHelpFormatter,
         description="Open-source document ranking with LLM judges and confidence intervals.",
         epilog="quick start:\n  supposing rank ./docs --rubric \"Which is clearest?\" --judge mock\n"
-               "  supposing login\n  supposing run ./docs --rubric \"Which is clearest?\"\n\n" + EXIT_CODES_HELP)
+               "  supposing login\n  supposing run ./docs --rubric \"Which is clearest?\"\n\n" + EXIT_CODES_HELP
+               + "\n\nquestions: ask on Discord, https://discord.gg/PJQGNPXCZ6")
     parser.add_argument("--version", action="version", version="supposing %s" % __version__)
     sub = parser.add_subparsers(dest="command", required=True, metavar="command")
 
@@ -191,7 +192,7 @@ def build_parser() -> argparse.ArgumentParser:
     add("portal", billing.portal, "print a link to receipts, payment details and managing the Subscription", bl)
     add("subscribe", billing.subscribe, "print a payment page for the Subscription (nothing is charged until you pay)",
         bl)
-    r = add("models", cloud.models, "the judges to pick from: quick, balanced, thorough, then any OpenRouter model")
+    r = add("models", cloud.models, "the judges to pick from: the levels (economy, quick, balanced, thorough), then other models")
     r.add_argument("--dataset", dest="dataset_id", help="price each judge for a run on this dataset")
     r.add_argument("--search", metavar="WORDS", help="only models whose id or name has these words")
     g = r.add_mutually_exclusive_group()
@@ -201,7 +202,7 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--top-n", type=int, help="price for a top-N run")
     r.add_argument("--both-orders", action="store_true", help="price for judging every pair twice")
     r.add_argument("--limit", type=int, default=50)
-    add("pricing", billing.pricing, "the price of a judge call by model tier (no login needed)")
+    add("pricing", billing.pricing, "what billed runs cost: each model's price, or the price of a call by tier (no login needed)")
     add("samples", local.samples, "the built-in sample datasets, for trying a ranking with no files of your own")
     add("usage", billing.usage, "this month's runs, judge calls and spend, and the credit balance")
 

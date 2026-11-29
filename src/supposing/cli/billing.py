@@ -158,6 +158,8 @@ def pricing(args: argparse.Namespace) -> int:
         return OK
     if p.pricing == "tokens":
         return _token_pricing(p)
+    if p.pricing == "catalogue":
+        return _catalogue_pricing(p)
     print("Price of one judge call on our model key%s:" % (" (provisional)" if p.provisional else ""))
     print()
     print(table([[t.name, "$%.4f" % t.price_per_call_usd if t.price_per_call_usd < 0.01 else "$%.3f" % t.price_per_call_usd,
@@ -203,6 +205,40 @@ def _token_pricing(p: Any) -> int:
         line += " Payments are whole dollars, from %s." % _usd(p.min_topup_usd)
     print(line)
     return OK
+
+
+def _catalogue_pricing(p: Any) -> int:
+    """Catalogue pricing: our price per model per million tokens read and written, by level, with what the worked
+    example costs on each."""
+    print("Billed runs pay each model's price for the text its comparisons read and write. Prices are fixed when a run")
+    print("starts, and a run never costs more than the amount held for it.")
+    print()
+    ex = p.example or {}
+    if p.models:
+        label = "%d docs" % ex["items"] if ex else "example"
+        print(table([[m.get("level") or "", m["id"] + (" *" if m.get("default") else ""),
+                      "$%s" % _n(m["usd_per_mtok_input"]), "$%s" % _n(m["usd_per_mtok_output"]),
+                      _usd2(m["example_usd"]) if m.get("example_usd") is not None else "",
+                      "open weights" if m.get("open_weights") else ""] for m in p.models],
+                    ["level", "model", "1M read", "1M written", label, ""], right={2, 3, 4}))
+        print()
+        print("* the level's default (--judge economy, quick, balanced or thorough).")
+    else:
+        print("Model prices are unavailable right now; billed runs wait until they are known.")
+    if ex:
+        print("Example: %d documents of about %d words, %d rounds = %d comparisons on %s: about %s, at most %s."
+              % (ex["items"], ex["words_per_item"], ex["rounds"], ex["calls"], ex["model"], _usd2(ex["expected_usd"]),
+                 _usd2(ex["max_usd"])))
+    print()
+    line = "Any other model runs on your own OpenRouter key, with no usage fee from us."
+    if p.min_topup_usd:
+        line += " Credit is added in whole dollars, from %s; $1 buys $1 of credit." % _usd(p.min_topup_usd)
+    print(line)
+    return OK
+
+
+def _n(x: float) -> str:
+    return ("%.4f" % x).rstrip("0").rstrip(".") if x < 1 else "%.2f" % x
 
 
 def _usd2(x: float) -> str:

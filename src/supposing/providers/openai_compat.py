@@ -107,12 +107,30 @@ class OpenAICompatProvider:
 
 
 def openrouter(
-    model: str, api_key: str, zero_data_retention: bool = False, **kwargs: Any
+    model: str,
+    api_key: str,
+    zero_data_retention: bool = False,
+    max_price: dict[str, float] | None = None,
+    quantizations: list[str] | None = None,
+    reasoning: dict[str, Any] | None = None,
+    **kwargs: Any,
 ) -> OpenAICompatProvider:
-    """OpenRouter, with usage accounting on and, optionally, routing only to providers that keep no data."""
+    """OpenRouter, with usage accounting on and, optionally: routing only to providers that keep no data; only to
+    providers at or under ``max_price`` (USD per million tokens, ``{"prompt": ..., "completion": ...}``) and of the
+    given ``quantizations``; and a ``reasoning`` setting such as ``{"effort": "low"}``
+    (https://openrouter.ai/docs/guides/routing/provider-selection)."""
     extra: dict[str, Any] = {"usage": {"include": True}}
+    routing: dict[str, Any] = {}
     if zero_data_retention:
-        extra["provider"] = {"data_collection": "deny", "zdr": True}
+        routing.update({"data_collection": "deny", "zdr": True})
+    if max_price:
+        routing["max_price"] = dict(max_price)
+    if quantizations:
+        routing["quantizations"] = list(quantizations)
+    if routing:
+        extra["provider"] = routing
+    if reasoning:
+        extra["reasoning"] = dict(reasoning)
     if not api_key:
         raise ProviderError("No OpenRouter key.", retryable=False)
     provider = OpenAICompatProvider(model, api_key=api_key, base_url=OPENROUTER_URL, extra_body=extra, **kwargs)

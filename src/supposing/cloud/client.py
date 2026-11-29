@@ -460,12 +460,14 @@ class Client(_Base):
         return self.send(R.usage())
 
     def pricing(self) -> Pricing:
-        """The price of a judge call on our model key, by tier. Needs no API key."""
+        """What billed runs cost on our model key: each catalogue model's price per million tokens (``pricing``
+        catalogue), the list price plus a fee (tokens), or a price per call by tier (tiers). Needs no API key."""
         return self.send(R.pricing())
 
     def models(self, dataset_id: str | None = None, *, filter: str | None = None, q: str | None = None,
                **run: Any) -> dict[str, Any]:
-        """The judges this workspace can pick: ``levels`` (quick, balanced, thorough), then ``data`` (OpenRouter
+        """The judges this workspace can pick: ``levels`` (quick, balanced, thorough; economy first under catalogue
+        pricing, whose whole list is ``catalogue``), then ``data`` (OpenRouter
         models) and ``local`` (mock, claude_cli; empty when hosted). With a ``dataset_id`` each is priced for that
         run; ``run`` takes its goal, top_n, rounds, both_orders and max_cost_usd. ``filter``: suggested, zdr or
         cheapest. Pass an option's ``id`` as a run's judge."""

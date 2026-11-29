@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import getpass
+import math
 import re
 import sys
 from pathlib import Path
@@ -314,7 +315,8 @@ def run(args: argparse.Namespace) -> int:
 
 
 REASONS = {"needs_credit": "needs credit", "tier_not_covered": "not on our key: use your own",
-           "payments_off": "payments open soon", "not_zero_retention": "keeps data", "no_key": "needs a key"}
+           "payments_off": "payments open soon", "not_zero_retention": "keeps data", "no_key": "needs a key",
+           "price_unknown": "price unknown right now"}
 
 
 def _price(o: dict[str, Any]) -> str:
@@ -324,8 +326,67 @@ def _price(o: dict[str, Any]) -> str:
     return "$%.2f" % hi if lo in (None, hi) else "$%.2f-%.2f" % (lo, hi)
 
 
+def _mtok(o: dict[str, Any]) -> str:
+    i, out = o.get("usd_per_mtok_input"), o.get("usd_per_mtok_output")
+    return "" if i is None or out is None else "$%s / $%s" % (_num(i), _num(out))
+
+
+def _small(x: float) -> str:
+    """$1.44, $0.03, $0.0044, $0.00005: two decimals from a cent up, else two significant figures."""
+    if x >= 0.01 or x <= 0:
+        return "$%.2f" % x
+    return "$%.*f" % (1 - math.floor(math.log10(x)), x)
+
+
+def _num(x: float) -> str:
+    return ("%.4f" % x).rstrip("0").rstrip(".") if x < 1 else "%.2f" % x
+
+
+def _catalogue_models(body: dict[str, Any], args: argparse.Namespace) -> int:
+    """Catalogue pricing: four levels, each model at our price per million tokens read / written, open-weight models
+    marked; any other model only on your own key."""
+    listed = body.get("catalogue") or []
+    seen = {o["id"] for o in listed}
+    extra = [o for o in body.get("data") or [] if o["id"] not in seen]
+    rows = [*listed, *extra, *(body.get("local") or [])]
+
+    def judge(o: dict[str, Any]) -> str:
+        return o["level"] if o.get("recommended") and o.get("level") else o["id"]
+
+    def notes(o: dict[str, Any]) -> str:
+        out = ["open weights"] if o.get("open_weights") else []
+        if not o.get("available", True):
+            out.append(REASONS.get(o.get("unavailable_reason") or "", "unavailable"))
+        return ", ".join(out)
+
+    def about(o: dict[str, Any]) -> str:
+        x = o.get("est_run_usd_expected")
+        return "" if x is None else "about " + _small(x)
+
+    def per_call(o: dict[str, Any]) -> str:
+        usd = o.get("price_per_call_usd")
+        return "" if usd is None else _small(usd)
+
+    print(table([[o.get("level") or "", judge(o), o.get("name") or "", _mtok(o), per_call(o),
+                  *([about(o), "" if o.get("est_run_usd_max") is None else _small(o["est_run_usd_max"])]
+                              if args.dataset_id else []), notes(o)] for o in rows],
+                ["level", "judge", "model", "per 1M read / written", "a comparison",
+                 *(["this run", "at most"] if args.dataset_id else []), "notes"],
+                right={4, 5, 6} if args.dataset_id else {4}))
+    print()
+    own = body.get("paid_by") == "own_key"
+    print("Pass the judge column as --judge (default %s). " % body.get("default", "quick")
+          + ("On your own key any OpenRouter model works too, at its list price." if own else
+             "Any other model runs on your own OpenRouter key (add it in the web app's Settings), with no usage fee "
+             "from us.")
+          + ("" if args.dataset_id else " Add --dataset ID to price each for a run."))
+    if body.get("next_cursor"):
+        info("More models: narrow with --search, or use --json.")
+    return OK
+
+
 def models(args: argparse.Namespace) -> int:
-    """The judges to pick from: the three levels first, then any OpenRouter model, priced for a dataset."""
+    """The judges to pick from: the levels first, then any OpenRouter model, priced for a dataset."""
     run: dict[str, Any] = {"rounds": args.rounds, "both_orders": args.both_orders or None}
     if args.top_n:
         run.update(goal="top_n", top_n=args.top_n)
@@ -335,6 +396,8 @@ def models(args: argparse.Namespace) -> int:
     if args.json:
         emit_json(body)
         return OK
+    if body.get("pricing") == "catalogue":
+        return _catalogue_models(body, args)
     seen = {o["id"] for o in body.get("levels") or []}
     rows = [*(body.get("levels") or []), *(o for o in body.get("data") or [] if o["id"] not in seen),
             *(body.get("local") or [])]

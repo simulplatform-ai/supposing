@@ -213,8 +213,10 @@ class PriceTier(_Model):
 
 @dataclass
 class Pricing(_Model):
-    """What billed runs cost on our model key: by tier (``pricing`` tiers), or the model's list price plus a usage fee
-    (``pricing`` tokens: ``fees``, ``models``, ``example``). ``provisional``: prices may still change."""
+    """What billed runs cost on our model key: by tier (``pricing`` tiers), the model's list price plus a usage fee
+    (``pricing`` tokens: ``fees``, ``models``, ``example``), or each catalogue model at our own price per million tokens
+    read and written (``pricing`` catalogue: ``models`` with level, vendor, open_weights, default, example_usd).
+    ``provisional``: prices may still change."""
     provisional: bool
     unit_chars: int  # about this many characters of English text: both items, rubric and instructions together
     free_grant_usd: float
@@ -224,7 +226,7 @@ class Pricing(_Model):
     unit_bytes: int = 0  # what a call is counted in: UTF-8 bytes of everything the judge reads
     pricing: str = "tiers"
     fees: dict[str, Any] | None = None  # usage_fee_pct, processing_pct, processing_usd, examples
-    models: list[dict[str, Any]] = field(default_factory=list)  # id, name, level, usd_per_mtok_input/output
+    models: list[dict[str, Any]] = field(default_factory=list)  # id, name, level, usd_per_mtok_input/output, ...
     example: dict[str, Any] | None = None  # model, items, rounds, calls, words_per_item, expected_usd, max_usd
 
     @classmethod

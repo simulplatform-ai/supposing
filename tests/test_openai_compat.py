@@ -177,3 +177,31 @@ def test_only_local_or_private_endpoints_count_as_down_at_once():
     assert all(is_local(u) for u in ("http://localhost:11434/v1", "http://127.0.0.1:9/v1", "http://10.255.255.1:9/v1",
                                     "http://192.168.1.5:8000/v1", "http://box.local/v1"))
     assert not any(is_local(u) for u in ("https://openrouter.ai/api/v1", "https://api.anthropic.com", "http://8.8.8.8/v1"))
+
+
+async def test_openrouter_sends_price_ceiling_quantisations_and_reasoning():
+    """The hosted catalogue's routing (cloud catalogue.py): a price ceiling, allowed quantisations and a reasoning
+    setting go in each request body; without them the body is as before."""
+    import json
+
+    from supposing import make_provider
+
+    sent = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={"choices": [{"message": {"content": "x"}}]})
+
+    spec = {"provider": "openrouter", "model": "m", "api_key": "k", "zero_data_retention": True,
+            "max_price": {"prompt": 0.15, "completion": 0.6}, "quantizations": ["fp8", "bf16"],
+            "reasoning": {"effort": "none"}}
+    for s in (spec, {"provider": "openrouter", "model": "m", "api_key": "k"}):
+        p = make_provider(s)
+        p._client = httpx.AsyncClient(base_url="https://api.test/v1",  # type: ignore[attr-defined]
+                                      transport=httpx.MockTransport(handler))
+        await p.complete("s", "u")
+        await p.close()
+    assert sent[0]["provider"] == {"data_collection": "deny", "zdr": True,
+                                   "max_price": {"prompt": 0.15, "completion": 0.6}, "quantizations": ["fp8", "bf16"]}
+    assert sent[0]["reasoning"] == {"effort": "none"}
+    assert "provider" not in sent[1] and "reasoning" not in sent[1]

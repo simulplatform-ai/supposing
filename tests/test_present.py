@@ -39,6 +39,13 @@ def test_estimate_line_under_token_pricing():
     assert line == "10 items, 160 judge calls, about $0.95, at most $1.90 of credit with retries (model price + 6%)"
 
 
+def test_estimate_line_under_catalogue_pricing():
+    line = present.estimate_line({"n_items": 20, "max_calls": 80, "est_cost_usd": 0.06, "est_cost_usd_expected": 0.029,
+                                  "billed": True, "pricing": "catalogue", "est_seconds": 30})
+    assert line == ("20 items, 80 judge calls, about $0.03, at most $0.06 of credit (prices fixed for this run), "
+                    "about 30 seconds")
+
+
 def test_estimate_line():
     assert present.estimate_line({"n_items": 10, "min_calls": 60, "max_calls": 160, "est_cost_usd": 0.5,
                                   "est_cost_usd_min": 0.2, "est_seconds": 120}) == (

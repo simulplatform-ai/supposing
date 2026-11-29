@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.6.3 (2026-11-29)
+
+### Fixed
+
+- **The Claude Code plugin's `check-judge` skill handles a back-test that gives no interval.** Since 0.6.2, `backtest()` returns no interval when fewer than 8 decisions differ from the most common outcome; the skill's `backtest.py` failed with a `TypeError` on that. It now prints "no interval: too few decisions" and draws no conclusion. The engine library itself is unchanged.
+
+### Added
+
+- **A Claude Code plugin.** `/plugin marketplace add simulplatform-ai/supposing`, then `/plugin install supposing@supposing`, installs the MCP server on your machine and two skills: `rank-documents`, and `check-judge` (back-test a judge and rubric on past decisions against a longest-first rule). The README also has one-click install links for Cursor and VS Code. (The plugin's files first reached the public repository with 0.6.2.)
+
 ## 0.6.2 (2026-11-29)
 
 ### Changed

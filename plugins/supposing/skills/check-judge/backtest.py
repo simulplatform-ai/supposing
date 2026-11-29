@@ -13,6 +13,13 @@ import sys
 from supposing import backtest
 
 
+def interval(r: dict) -> str:
+    # From engine 0.6.2 the interval is None when too few decisions differ from the most common outcome.
+    if r.get("auc_lo") is None:
+        return "no interval: too few decisions"
+    return f"90% interval {r['auc_lo']:.2f}-{r['auc_hi']:.2f}"
+
+
 def main(ranking_path: str, outcomes_path: str) -> None:
     with open(ranking_path, encoding="utf-8") as f:
         leaderboard = json.load(f)["results"]["ranking"]["leaderboard"]
@@ -25,10 +32,12 @@ def main(ranking_path: str, outcomes_path: str) -> None:
     longest = sorted(leaderboard, key=lambda r: -r["n_words"])
     rule = backtest([{"item_id": r["item_id"], "rank": i + 1} for i, r in enumerate(longest)], outcomes)
 
-    print(f"Judge:         AUC {judge['auc']:.2f} (90% interval {judge['auc_lo']:.2f}-{judge['auc_hi']:.2f}), n={judge['n']}")
-    print(f"Longest first: AUC {rule['auc']:.2f} (90% interval {rule['auc_lo']:.2f}-{rule['auc_hi']:.2f})")
+    print(f"Judge:         AUC {judge['auc']:.2f} ({interval(judge)}), n={judge['n']}")
+    print(f"Longest first: AUC {rule['auc']:.2f} ({interval(rule)})")
     print(judge["line"])
-    if judge["auc_lo"] <= 0.5:
+    if judge.get("auc_lo") is None:
+        print("Too few decisions for an interval: no conclusion about the judge.")
+    elif judge["auc_lo"] <= 0.5:
         print("The judge's interval includes 0.5: not shown to beat chance on these decisions.")
     elif judge["auc_lo"] <= rule["auc"]:
         print("The judge's interval reaches the rule's AUC: not shown to beat longest-first.")

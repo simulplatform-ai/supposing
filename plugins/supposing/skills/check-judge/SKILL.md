@@ -9,7 +9,7 @@ The judge checks on a result say whether the judge agreed with itself, not wheth
 
 ## What you need
 
-Documents whose outcome is known (funded or not, a panel's score, past winners), one file each in a folder, and a CSV of outcomes: a header, then the file name and a number, higher is better. Thirty or more help. With fewer, still run it, but say that the interval will be wide. If the user has no such decisions, say so and stop: there is nothing to check against.
+Documents whose outcome is known (funded or not, a panel's score, past winners), one file each in a folder, and a CSV of outcomes: a header, then the file name and a number, higher is better. Thirty or more help. With fewer, still run it, but say the interval will be wide; with fewer than 8 on the less common side (say, 8 funded), the back-test gives no interval at all. If the user has no such decisions, say so and stop: there is nothing to check against.
 
 Take out of the documents anything that gives the outcome away (scores, "funded", reviewer notes).
 

@@ -6,6 +6,14 @@ Open-source document ranking with LLM judges and confidence intervals.
 
 Supposing ranks documents with LLM judges: a model compares them two at a time against a rubric you write in plain words, and you get a ranking with a confidence interval on every place. It is an open-source Python library and command line, with a hosted app, API and MCP server for coding agents.
 
+Try it now, with no key and no account:
+
+```sh
+uvx supposing rank --sample stories --judge mock
+```
+
+`mock` is a free fake judge: its verdicts are made up, so the order means nothing, but you see the whole flow. With a real judge, `--judge claude_cli --model haiku` uses your Claude Code login (no charge beyond your Claude subscription, within its usage limits), and with `OPENROUTER_API_KEY` set the default judge, Claude Haiku on OpenRouter, is billed by OpenRouter at the model's price. A run with a real judge, Claude Haiku through `claude_cli`, 36 judge calls:
+
 ```sh
 uvx supposing rank --sample stories --judge claude_cli --model haiku --rounds 6
 ```
@@ -31,7 +39,7 @@ rank  could be  rating  90% interval    won-lost  item
 * This item won (or lost) every comparison, so no verdict limits that end of its range: it rests on how the other items spread.
 ```
 
-Twelve built-in stories, 36 judge calls to Claude Haiku through a Claude subscription. No Claude Code? `uvx supposing rank --sample stories --judge mock` runs the same flow for free with a fake judge. **could be** is the range of places each story holds with 90% confidence; where two ranges overlap, the judge has not told those stories apart.
+Twelve built-in stories. **could be** is the range of places each story holds with 90% confidence; where two ranges overlap, the judge has not told those stories apart. The warning on the first line is the engine's own judge check: here it suspects the judge of rewarding length.
 
 Rank your own: `uvx supposing rank ./folder --rubric "..."` on a folder of `.md`, `.txt` or `.html` files, or a JSONL or CSV file. The default judge runs on OpenRouter (`OPENROUTER_API_KEY`); `--judge claude_cli` uses your Claude subscription, and `--judge mock` is free and fake, for trying things. `--dry-run` shows the calls first. To keep the command, `uv tool install supposing`; from Python code, `uv add supposing` (below). To upgrade: `uvx supposing@latest`, `uv tool upgrade supposing` or `uv add -U supposing`.
 
@@ -39,7 +47,7 @@ Rank your own: `uvx supposing rank ./folder --rubric "..."` on a folder of `.md`
 
 **Telemetry:** the command line (from 0.3.0) sends one event per command, with a random install id and no personal data: the command, its outcome and duration, the item count as a range, and the judge kind. Never your texts, rubric, file names or keys. The Python library and the MCP server send nothing, and it is off in CI. Turn it off with `SUPPOSING_TELEMETRY=0` or `supposing telemetry off`. [Every field it sends](https://app.supposing.app/docs/telemetry/).
 
-[Documentation](https://app.supposing.app/docs) · [Developers](https://supposing.app/developers) · [Supposing Cloud](https://app.supposing.app) · [Discord](https://discord.gg/PJQGNPXCZ6)
+[Documentation](https://app.supposing.app/docs/) · [Developers](https://supposing.app/developers) · [Supposing Cloud](https://app.supposing.app) · [Discord](https://discord.gg/PJQGNPXCZ6)
 
 ## Try it in a minute, with no API key
 
@@ -84,6 +92,19 @@ No documents to hand? `supposing.samples` has two datasets to try: `samples.item
 More in [`examples/`](https://github.com/simulplatform-ai/supposing/tree/main/examples): resuming a run, driving it step by step, and writing your own judge. Each one runs with `uv run examples/<name>.py` and no key.
 
 Questions? Ask in the [Discord](https://discord.gg/PJQGNPXCZ6).
+
+## Install in your coding agent
+
+Claude Code, as a plugin: the MCP server on your machine, plus skills for ranking documents and for checking a judge against past decisions.
+
+```text
+/plugin marketplace add simulplatform-ai/supposing
+/plugin install supposing@supposing
+```
+
+Or the MCP server alone: `claude mcp add supposing -- uvx --python 3.12 'supposing[mcp]' mcp`. In Cursor or VS Code, one click: [Add to Cursor](https://cursor.com/en/install-mcp?name=supposing&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyItLXB5dGhvbiIsIjMuMTIiLCJzdXBwb3NpbmdbbWNwXSIsIm1jcCJdfQ%3D%3D) · [Install in VS Code](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522supposing%2522%252C%2522command%2522%253A%2522uvx%2522%252C%2522args%2522%253A%255B%2522--python%2522%252C%25223.12%2522%252C%2522supposing%255Bmcp%255D%2522%252C%2522mcp%2522%255D%257D). All of these need [uv](https://docs.astral.sh/uv/). With no saved key the server ranks locally, with `judge: "mock"` (free, made-up verdicts) or `judge: "claude_cli"` (your Claude subscription).
+
+In Claude, ChatGPT and other apps, add the hosted server as a custom connector: `https://api.supposing.app/mcp`, with sign-in in your browser ([how](https://app.supposing.app/docs/connect/)).
 
 ## Real judges
 
@@ -180,18 +201,19 @@ These checks say whether the judge is consistent. They cannot say whether its ta
 A ranking can be consistent and still wrong. If you have real decisions for some documents (selected or rejected, a panel's scores), rank those documents and check whether the ranking would have made the same decisions. `outcomes` maps item ids to a number, higher is better.
 
 ```python
+import random
 from supposing import backtest, rank
 
-docs = {"a.md": "Clear plan, pilot data, an itemised budget. [[q=0.9]]", "b.md": "Details to follow. [[q=0.2]]",
-        "c.md": "A plan with letters of support. [[q=0.7]]", "d.md": "An idea without a budget. [[q=0.3]]",
-        "e.md": "A costed plan with a named partner. [[q=0.5]]", "f.md": "A long text that says little. [[q=0.6]]"}
-outcomes = {"a.md": 1, "b.md": 0, "c.md": 1, "d.md": 0, "e.md": 1, "f.md": 0}   # 1 = funded
+rng = random.Random(1)
+quality = {"app%02d.md" % i: rng.random() for i in range(30)}
+docs = {name: "Application %s. [[q=%.2f]]" % (name, q) for name, q in quality.items()}
+outcomes = {name: int(q + rng.gauss(0, 0.2) > 0.5) for name, q in quality.items()}   # 1 = funded
 ranking = rank(docs, "Which application makes the stronger case for funding?", judge="mock")
 print(backtest(ranking.leaderboard, outcomes)["line"])
-# Against 6 past decisions, the ranking puts the better outcome above the worse 78% of the time (90% interval 25-100%; chance is 50%). ...
+# Against 30 past decisions, the ranking puts the better outcome above the worse 98% of the time (90% interval 94-100%; chance is 50%). Of the 10 best, 9 are in its top 10 (chance: 3.3).
 ```
 
-The line gives how often the ranking puts the better outcome above the worse, with a 90% interval over items (back-test intervals), against 50% for chance. Back-test a simple rule, such as longest first, on the same decisions too, and believe the judge where it clearly beats the rule. Thirty or more decisions help; with six, as here, the interval is too wide to say much. The `mock` judge makes up its verdicts: use your real judge, rubric and documents. [The guide](https://app.supposing.app/docs/guides/check-against-past-decisions/) has the steps.
+The line gives how often the ranking puts the better outcome above the worse, with a 90% interval over items, against 50% for chance. Here the `mock` judge reads the hidden quality that also drove the made-up decisions, so it scores high; use your real judge, rubric and documents. The interval is given only when at least 8 decisions differ from the most common outcome (for funded and not funded, at least 8 of the smaller group); with fewer, the line says there are too few. In simulation, intervals given under that rule contained the true agreement in 84-93% of samples; at 4 to 10 decisions without it, in 35-80% (`pytest -m stats tests/test_backtest.py`). Back-test a simple rule, such as longest first, on the same decisions too, and believe the judge where it clearly beats the rule. [The guide](https://app.supposing.app/docs/guides/check-against-past-decisions/) has the steps.
 
 ### Advanced: choose between rubrics with `tune`
 
@@ -206,7 +228,7 @@ tuning.chosen, tuning.line
 
 **Tuning towards past decisions can teach a rubric what they rewarded by accident.** If longer applications were funded more often, a rubric that rewards length will predict them better, and `tune` will choose it. Back-test length alone on the same decisions before trusting the choice.
 
-In `tests/test_backtest.py`, with a judge that scores what its rubric names and a panel that selected on one feature: a rubric naming that feature is chosen and wins held out; with shuffled outcomes a candidate was chosen in 2 of 100 runs (5 of 100 with 200 train pairs), against 9 of 30 when intervals resampled pairs.
+How often it chooses, from `tests/test_backtest.py` (`pytest -m stats`), with a simulated judge that scores what its rubric names and a panel that selected on one feature, 100 runs each at 100 past decisions and the default 60 train pairs: a candidate with no real advantage was chosen in 1 run; one that agrees with the decisions about 37 points more often than the base, in 85; one about 18 points better, in only 25 (46 with 200 train pairs). So `tune` rarely picks a rubric that is not better, and often misses one that is only moderately better.
 
 ## How it works
 
@@ -232,16 +254,16 @@ In `tests/test_backtest.py`, with a judge that scores what its rubric names and 
 
 ## Evidence and its limits
 
-On four public datasets where people had already decided which texts were better, the same model ranked the texts in pairs (the engine) and by scoring each text alone, with the same rubric. The measure is the share of the pairs people separated that a ranking puts in the same order; chance is 50%.
+On four public datasets where people had already decided which texts were better, the same model ranked the texts in pairs (the engine) and by scoring each text alone, with the same rubric. The measure is the share of the pairs people separated that a ranking puts in the same order; chance is 50%. Pairs used more calls in every row, so this compares the method at its usual cost, not at equal cost.
 
 | Data | Decided by | Judge | Pairs | Same model scoring each alone | Pairs minus alone (90% interval) |
 |---|---|---|---|---|---|
-| ELLIPSE, 100 essays | two trained raters | Claude Haiku | 85.6% | 66.8% | +18.8 (not paired; the two intervals, 80.5-90.2 and 61.8-72.1, do not overlap) |
-| PERSUADE 2.0, 100 essays | trained raters | Claude Haiku | 73.1% | 57.3% | +15.9 (+10.3 to +21.4) |
-| Upworthy, 300 headline A/B tests | real click-through | Claude Opus | 77.3% | 70.9% | +6.4 (+4.0 to +9.0) |
-| UKPConvArg1, 140 arguments | the crowd | Claude Haiku | 81.9% | 76.1% | +5.9 (+2.1 to +10.1) |
+| ELLIPSE, 100 essays | two trained raters | Claude Haiku | 85.6%: 800 calls, about $0.38 | 66.8%: 100 calls, about $0.03 | +18.8 at 8 times the calls (not paired; the two intervals, 80.5-90.2 and 61.8-72.1, do not overlap) |
+| PERSUADE 2.0, 100 essays | trained raters | Claude Haiku | 73.1%: 400 calls, about $0.18 | 57.3%: 100 calls, about $0.03 | +15.9 (+10.3 to +21.4) at 4 times the calls |
+| Upworthy, 300 headline A/B tests | real click-through | Claude Opus | 77.3%: 5,672 calls, about $90 | 70.9%: 1,499 calls, about $20 | +6.4 (+4.0 to +9.0) at 3.8 times the calls |
+| UKPConvArg1, 140 arguments | the crowd | Claude Haiku | 81.9%: 544 calls, about $0.12 | 76.1%: 140 calls, about $0.02 | +5.9 (+2.1 to +10.1) at 3.9 times the calls |
 
-Pairs cost more: about 4 calls per text at the engine's default (8 on ELLIPSE, where every pair was judged in both orders), against 1. On Upworthy the plan was fixed and timestamped before any call. Each is one run on a small sample, and all four datasets were public before the models' training data. Each example replays its recorded verdicts with no judge calls:
+PERSUADE, Upworthy and UKPConvArg used the engine's default, each pair judged once (about 4 calls per text); ELLIPSE judged every pair in both orders, twice the default. Prices are estimates at the hosted prices of 2026-11-28 for Claude Haiku 5.5 and Claude Opus 5.5; the runs themselves went through a Claude subscription (`claude_cli`). On Upworthy the plan was fixed and timestamped before any call. Each is one run on a small sample, and all four datasets were public before the models' training data. Each example replays its recorded verdicts with no judge calls:
 
 ```sh
 uv run python examples/backtest_ellipse/backtest.py
@@ -250,9 +272,20 @@ uv run python examples/backtest_ukpconvarg/backtest.py
 cd examples/backtest_upworthy_300 && uv run --no-project --with supposing==0.4.0 python analyze.py
 ```
 
-Method, call counts and caveats: [Pairwise comparison or scoring each item](https://app.supposing.app/docs/concepts/pairwise-vs-scoring/).
+Method and caveats: [Pairwise comparison or scoring each item](https://app.supposing.app/docs/concepts/pairwise-vs-scoring/).
 
-Also measured, with no model: word count orders 89.3% of PERSUADE pairs and 78.6% of UKPConvArg pairs, and pairs were not shown to beat it there; on ELLIPSE it gets 57.0%. On Upworthy, longer-first gets 55.4% and earlier-in-the-file 59.8%, and one prompt holding a whole test's headlines did about as well as pairs (75.4%) at about a nineteenth of the calls.
+<details>
+<summary>Full results</summary>
+
+**At equal calls.** The table compares unequal budgets. No shipped example yet prints the same comparison at equal calls (pairs cut to one call per text), so no figure is given here.
+
+**Other ways of asking, same data.** ELLIPSE scored alone on the rubric's 1 to 5 scale: 67.1%. Upworthy with Claude Haiku: pairs 66.3%, scored alone 61.3% (+5.0, +2.4 to +7.7). Upworthy, one prompt holding a whole test's headlines, 300 calls: 75.4% with Claude Opus (pairs minus this: +1.9, -0.2 to +4.2) and 63.4% with Claude Haiku.
+
+**Baselines with no model.** Word count orders 89.3% of PERSUADE pairs and 78.6% of UKPConvArg pairs, and pairs were not shown to beat it there; on ELLIPSE it gets 57.0%. On Upworthy, longer-first gets 55.4% and earlier-in-the-file 59.8%.
+
+**How the prices were estimated.** Per call, the text read at 3 bytes a token (the judge's instructions, the rubric and the texts: two for a pair, one for a score; average text 2,398 bytes on ELLIPSE, 2,595 on PERSUADE, 211 on UKPConvArg, 82 on Upworthy) at $0.13 (Haiku) or $5.20 (Opus) per million tokens, plus about 250 tokens written for a verdict and 150 for a score at $0.65 or $26 per million, and 300 more for Opus, which thinks at its lowest effort on the hosted service. Real replies vary in length, so these are rough.
+
+</details>
 
 ## Prior work
 

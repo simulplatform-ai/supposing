@@ -1,0 +1,15 @@
+{
+  "name": "supposing",
+  "description": "Rank documents with LLM judges, in pairs, with a 90% range of places for each",
+  "owner": {
+    "name": "Supposing",
+    "url": "https://supposing.app"
+  },
+  "plugins": [
+    {
+      "name": "supposing",
+      "source": "./plugins/supposing",
+      "description": "The Supposing MCP server on your machine, and skills for ranking documents and checking a judge against past decisions"
+    }
+  ]
+}

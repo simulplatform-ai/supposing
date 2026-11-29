@@ -39,13 +39,13 @@ class FeatureJudge:
         pass
 
 
-def corpus(n=80, seed=0, shuffle=False):
+def corpus(n=80, seed=0, shuffle=False, noise=0.15):
     """The panel selected on evidence, with noise; polish is unrelated."""
     rng = np.random.default_rng(seed)
     evidence, polish = rng.random(n), rng.random(n)
     items = [Item(id="d%02d" % i, text="d%02d [[f: evidence=%.3f polish=%.3f]]" % (i, evidence[i], polish[i]))
              for i in range(n)]
-    noisy = evidence + rng.normal(0, 0.15, n)
+    noisy = evidence + rng.normal(0, noise, n)
     cut = np.quantile(noisy, 0.7)
     outcomes = {it.id: int(noisy[i] >= cut) for i, it in enumerate(items)}
     if shuffle:
@@ -77,10 +77,77 @@ def test_backtest_against_hand_computed_values():
     # Selected a (rank 1) and c (rank 3) against rejected b, d, e: 5 of the 6 pairs are in the right order.
     assert report["n"] == 5 and report["auc"] == round(5 / 6, 3)
     assert report["top_k"] == 2 and report["top_k_share"] == 0.5 and report["chance_top_k"] == 0.4
-    assert report["auc_lo"] <= report["auc"] <= report["auc_hi"]
-    assert report["line"].startswith("Against 5 past decisions")
+    assert report["minority"] == 2 and report["auc_lo"] is None and report["top_k_hi"] is None
+    assert report["line"].startswith("Against 5 past decisions, the ranking puts the better outcome above the worse "
+                                     "83% of the time (chance is 50%). That is too few decisions for a reliable")
+    assert "here 2 do" in report["line"]
     with pytest.raises(ValueError):
         backtest(board, {"a": 1, "b": 1})
+
+
+def test_backtest_gives_no_interval_for_four_decisions_and_one_for_enough():
+    board = [{"item_id": i, "rank": r} for r, i in enumerate("abcd", start=1)]
+    few = backtest(board, {"a": 1, "b": 1, "c": 0, "d": 0})
+    assert few["auc"] == 1.0 and few["auc_lo"] is None and "interval" in few["line"] and "100-100" not in few["line"]
+    ids = ["d%02d" % i for i in range(20)]
+    board = [{"item_id": i, "rank": r} for r, i in enumerate(ids, start=1)]
+    enough = backtest(board, {i: int(k % 2 == 0) for k, i in enumerate(ids)})  # 10 and 10
+    assert enough["minority"] == 10 and enough["auc_lo"] <= enough["auc"] <= enough["auc_hi"]
+    assert "(90% interval " in enough["line"]
+
+
+def _simulated_sample(rng, n, base, sig):
+    """A latent quality z; the outcome is selected (1) with noise at about rate ``base``, or continuous when
+    ``base`` is None; the ranking sees z with noise ``sig``."""
+    z = rng.standard_normal(n)
+    y = z + rng.standard_normal(n)
+    if base is not None:
+        y = (y > math.sqrt(2) * _norm_ppf(1 - base)).astype(float)
+    return z + sig * rng.standard_normal(n), y
+
+
+def _norm_ppf(p):
+    lo, hi = -10.0, 10.0
+    for _ in range(80):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if 0.5 * (1 + math.erf(mid / math.sqrt(2))) < p else (lo, mid)
+    return lo
+
+
+def _true_auc(rng, base, sig, n=200000):
+    s, y = _simulated_sample(rng, n, base, sig)
+    a, b = rng.integers(0, n, (2, 400000))
+    keep = y[a] > y[b]
+    return float(np.mean(s[a][keep] > s[b][keep]))
+
+
+@pytest.mark.stats
+@pytest.mark.parametrize("base,sig", [(0.5, 0.5), (0.25, 0.5), (None, 0.5), (None, 2.0)])
+def test_backtest_interval_covers_when_given(base, sig):
+    """Where backtest() gives an interval (8 or more decisions off the most common outcome), it contains the
+    true agreement about as often as it says. Measured 2026-11-29 (400 samples each, n from 10 to 60): 84-91%
+    for selected/rejected outcomes, 89-93% for continuous ones. Without the rule, 4 to 10 binary decisions
+    covered 35-80%."""
+    rng = np.random.default_rng(7)
+    truth = _true_auc(rng, base, sig)
+    hits = given = 0
+    for t in range(300):
+        n = int(rng.integers(10, 61))
+        s, y = _simulated_sample(rng, n, base, sig)
+        if len(set(y.tolist())) < 2:
+            continue
+        order = np.argsort(-s)
+        rank = np.empty(n)
+        rank[order] = np.arange(1, n + 1)
+        out = backtest([{"item_id": str(i), "rank": rank[i]} for i in range(n)], {str(i): y[i] for i in range(n)},
+                       seed=t)
+        if out["auc_lo"] is None:
+            assert out["minority"] < 8
+            continue
+        given += 1
+        hits += out["auc_lo"] <= truth <= out["auc_hi"]
+    assert given >= 100
+    assert 0.8 <= hits / given <= 0.97, "coverage %.2f over %d intervals" % (hits / given, given)
 
 
 async def test_tuning_finds_the_rubric_the_panel_used_and_says_so_held_out():
@@ -115,6 +182,25 @@ async def test_shuffled_outcomes_give_no_reliable_improvement():
         tuning = await tune(items, outcomes, [BASE, EVIDENCE], FeatureJudge(), seed=seed, test_pairs=10)
         chosen += tuning.chosen != 0
     assert chosen <= 3, "a candidate was chosen in %d of 30 null runs" % chosen
+
+
+@pytest.mark.stats
+async def test_how_often_tune_chooses_a_candidate():
+    """The rates quoted in the README, 100 runs each at 100 items and the default 60 train pairs (measured
+    2026-11-29): no better candidate (outcomes shuffled) 1 of 100; a much better one (train gain about +37
+    points) 85 of 100; a moderately better one (about +18 points) 25 of 100. At 40 items: 3, 76 and 23 of 100;
+    at 400 items: 2, 95 and 15; with 200 train pairs at 100 items: 5, 100 and 46."""
+    async def rate(noise, shuffle):
+        chosen = 0
+        for s in range(100):
+            items, outcomes = corpus(n=100, seed=1000 + s, shuffle=shuffle, noise=noise)
+            tuning = await tune(items, outcomes, [BASE, EVIDENCE], FeatureJudge(), seed=s, test_pairs=10)
+            chosen += tuning.chosen != 0
+        return chosen
+
+    assert await rate(0.15, shuffle=True) <= 5
+    assert await rate(0.15, shuffle=False) >= 80
+    assert 5 <= await rate(0.6, shuffle=False) <= 35
 
 
 class CountingJudge:

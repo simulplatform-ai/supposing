@@ -1,13 +1,13 @@
 [project]
 name = "supposing"
-version = "0.6.1"
+version = "0.6.2"
 description = "Open-source document ranking with LLM judges and confidence intervals."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 authors = [{ name = "The Supposing Authors" }]
 requires-python = ">=3.9"
-keywords = ["document-ranking", "ranking", "llm", "llm-as-a-judge", "llm-judge", "pairwise-comparison", "confidence-intervals", "evaluation", "mcp"]
+keywords = ["document-ranking", "ranking", "llm", "llm-as-a-judge", "llm-judge", "llm-ranking", "pairwise-comparison", "bradley-terry", "elo", "rubric", "confidence-intervals", "evaluation", "mcp", "mcp-server"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -35,7 +35,7 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://supposing.app"
-Documentation = "https://app.supposing.app/docs"
+Documentation = "https://app.supposing.app/docs/"
 Source = "https://github.com/simulplatform-ai/supposing"
 Changelog = "https://github.com/simulplatform-ai/supposing/blob/main/CHANGELOG.md"
 Issues = "https://github.com/simulplatform-ai/supposing/issues"

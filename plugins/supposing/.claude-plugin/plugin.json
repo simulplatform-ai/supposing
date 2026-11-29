@@ -1,0 +1,13 @@
+{
+  "name": "supposing",
+  "displayName": "Supposing",
+  "description": "Rank documents with LLM judges, in pairs, and check a judge against past decisions",
+  "author": {
+    "name": "Supposing",
+    "url": "https://supposing.app"
+  },
+  "homepage": "https://app.supposing.app/docs/agents/",
+  "repository": "https://github.com/simulplatform-ai/supposing",
+  "license": "Apache-2.0",
+  "keywords": ["ranking", "llm-judge", "pairwise-comparison", "evaluation", "mcp"]
+}

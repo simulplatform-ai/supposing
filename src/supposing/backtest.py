@@ -26,6 +26,10 @@ from .ranking import MAX_ATTEMPTS, Item
 from .rubric import Rubric
 
 N_BOOTSTRAP = 1000
+# backtest() gives an interval only when at least this many decisions differ from the most common outcome (for
+# selected and rejected: the smaller group). Below it the bootstrap over items covered the true agreement in 35-80%
+# of simulated samples, not 90%, and at 4 decisions most intervals had zero width. At or above it: 84-93%.
+MIN_FOR_INTERVAL = 8
 
 
 @dataclass(frozen=True)
@@ -133,7 +137,11 @@ def backtest(leaderboard: Sequence[Mapping[str, Any]], outcomes: Mapping[str, fl
     selected; with continuous outcomes, where one item holds the best value, the best fifth by outcome), ``top_k_share`` (the share of them in the ranking's top ``top_k``; chance is ``chance_top_k``),
     90% intervals ``auc_lo``/``auc_hi`` and ``top_k_lo``/``top_k_hi`` from a bootstrap over items, and
     ``line``, one plain sentence. The intervals are for the sample of decisions; they leave out the
-    ranking's own uncertainty. Raises ``ValueError`` with fewer than two outcome levels among ranked items.
+    ranking's own uncertainty. They are ``None`` when fewer than ``MIN_FOR_INTERVAL`` (8) decisions differ
+    from the most common outcome (``minority``), and the line says so instead: in
+    simulation such intervals contained the true agreement far less often than 90%. With 8 or more they
+    contained it in 84-93% of samples (``tests/test_backtest.py``, ``-m stats``). Raises ``ValueError`` with
+    fewer than two outcome levels among ranked items.
     """
     rows = [r for r in leaderboard if r["item_id"] in outcomes]
     rank = np.array([float(r["rank"]) for r in rows])
@@ -143,22 +151,31 @@ def backtest(leaderboard: Sequence[Mapping[str, Any]], outcomes: Mapping[str, fl
     auc = _auc(rank, y)
     assert auc is not None  # two outcome levels, checked above
     k, share = _top_k(rank, y)
-    rng = np.random.default_rng(seed)
-    aucs, shares = [], []
-    for _ in range(N_BOOTSTRAP):
-        idx = rng.integers(0, len(rows), len(rows))
-        if len(set(y[idx].tolist())) < 2:
-            continue
-        aucs.append(_auc(rank[idx], y[idx]))
-        shares.append(_top_k(rank[idx], y[idx])[1])
-    auc_lo, auc_hi = _interval(np.array(aucs))
-    top_lo, top_hi = _interval(np.array(shares))
+    minority = len(y) - max(np.unique(y, return_counts=True)[1])
     chance = k / len(rows)
-    line = ("Against %d past decisions, the ranking puts the better outcome above the worse %d%% of the time "
-            "(90%% interval %d-%d%%; chance is 50%%). Of the %d best, %d are in its top %d (chance: %.1f)." % (
-                len(rows), round(100 * auc), round(100 * auc_lo), round(100 * auc_hi), k, round(share * k), k,
-                chance * k))
-    return {"n": len(rows), "auc": round(auc, 3), "auc_lo": auc_lo, "auc_hi": auc_hi, "top_k": k,
+    agree = ("Against %d past decisions, the ranking puts the better outcome above the worse %d%% of the time"
+             % (len(rows), round(100 * auc)))
+    best = "Of the %d best, %d are in its top %d (chance: %.1f)." % (k, round(share * k), k, chance * k)
+    if minority < MIN_FOR_INTERVAL:
+        auc_lo = auc_hi = top_lo = top_hi = None
+        line = ("%s (chance is 50%%). That is too few decisions for a reliable interval: it needs at least %d "
+                "that differ from the most common outcome, and here %s. %s" % (
+                    agree, MIN_FOR_INTERVAL, "%d do" % minority if minority != 1 else "1 does", best))
+    else:
+        rng = np.random.default_rng(seed)
+        aucs, shares = [], []
+        for _ in range(N_BOOTSTRAP):
+            idx = rng.integers(0, len(rows), len(rows))
+            if len(set(y[idx].tolist())) < 2:
+                continue
+            aucs.append(_auc(rank[idx], y[idx]))
+            shares.append(_top_k(rank[idx], y[idx])[1])
+        auc_lo, auc_hi = _interval(np.array(aucs))
+        top_lo, top_hi = _interval(np.array(shares))
+        line = "%s (90%% interval %d-%d%%; chance is 50%%). %s" % (
+            agree, round(100 * auc_lo), round(100 * auc_hi), best)
+    return {"n": len(rows), "minority": int(minority), "auc": round(auc, 3), "auc_lo": auc_lo, "auc_hi": auc_hi,
+            "top_k": k,
             "top_k_share": round(share, 3), "top_k_lo": top_lo, "top_k_hi": top_hi,
             "chance_top_k": round(chance, 3), "line": line}
 

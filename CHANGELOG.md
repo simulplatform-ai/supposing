@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.2 (2026-11-29)
+
+### Changed
+
+- **`backtest()` gives no interval when there are too few decisions.** With fewer than 8 decisions that differ from the most common outcome (for selected and rejected: fewer than 8 in the smaller group), `auc_lo`, `auc_hi`, `top_k_lo` and `top_k_hi` are `None` and `line` says the decisions are too few for a reliable interval, where it printed, for example, "90% interval 100-100%" for 4 decisions. In simulation such intervals contained the true agreement in 35-80% of samples, not 90%; the intervals still given contained it in 84-93% (`pytest -m stats tests/test_backtest.py`). The result has a new key, `minority`, the count that decides it.
+
 ## 0.6.1 (2026-11-28)
 
 ### Changed

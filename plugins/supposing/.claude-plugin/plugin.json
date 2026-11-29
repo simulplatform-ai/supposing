@@ -9,5 +9,10 @@
   "homepage": "https://app.supposing.app/docs/agents/",
   "repository": "https://github.com/simulplatform-ai/supposing",
   "license": "Apache-2.0",
+  "icon": "./.claude-plugin/icon.png",
+  "documentationUrl": "https://app.supposing.app/docs/agents/",
+  "supportUrl": "https://supposing.app/support",
+  "privacyPolicyUrl": "https://supposing.app/privacy",
+  "termsOfServiceUrl": "https://supposing.app/terms",
   "keywords": ["ranking", "llm-judge", "pairwise-comparison", "evaluation", "mcp"]
 }

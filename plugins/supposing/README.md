@@ -13,4 +13,11 @@ Install:
 /plugin install supposing@supposing
 ```
 
+## What it runs, sends and stores
+
+- **Runs:** `uvx` downloads the `supposing` package from PyPI (and Python 3.12 if you don't have it) and starts its MCP server on your machine. The skills run the `supposing` command and, for `check-judge`, the bundled `backtest.py`, which only reads the files you give it.
+- **Sends:** your documents and rubric go only to the judge you pick. `mock` sends nothing. `claude_cli` runs the Claude command line on your machine. `quick`, `balanced` and `thorough` call OpenRouter with your `OPENROUTER_API_KEY`; an `anthropic` judge calls Anthropic with your `ANTHROPIC_API_KEY`. After `supposing login`, rankings run on Supposing's hosted API (api.supposing.app) instead.
+- **Telemetry:** the MCP server sends none. The `supposing` command line sends one anonymous usage event per command, never your texts, rubric, file names or keys; turn it off with `SUPPOSING_TELEMETRY=0`. Every field is listed in [Telemetry](https://app.supposing.app/docs/telemetry/).
+- **Stores:** the local MCP server keeps runs in memory only, and the command line writes only the files you ask for. `supposing login` saves your Supposing API key in `~/.config/supposing/config.json`. Hosted runs follow the [privacy policy](https://supposing.app/privacy).
+
 Docs: [Set up your coding agent](https://app.supposing.app/docs/agents/), [MCP tools](https://app.supposing.app/docs/mcp/).

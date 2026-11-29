@@ -1,6 +1,6 @@
 [project]
 name = "supposing"
-version = "0.6.4"
+version = "0.6.5"
 description = "Open-source document ranking with LLM judges and confidence intervals."
 readme = "README.md"
 license = "Apache-2.0"
@@ -43,9 +43,13 @@ Issues = "https://github.com/simulplatform-ai/supposing/issues"
 
 [project.optional-dependencies]
 mcp = ["mcp>=2.3; python_version >= '3.10'"]  # `supposing mcp`: the stdio MCP server; the mcp SDK needs Python 3.10
+inspect = ["inspect-ai>=0.3.202; python_version >= '3.10'"]  # supposing.inspect: the pairwise_rank scorer (get_model(required=) is 0.3.202)
 
 [project.scripts]
 supposing = "supposing.cli:main"
+
+[project.entry-points.inspect_ai]  # Inspect loads this to resolve supposing/pairwise_rank
+supposing = "supposing.inspect"
 
 [dependency-groups]
 dev = ["mcp>=2.3; python_version >= '3.10'", "pytest>=8", "pytest-asyncio>=0.24", "ruff>=0.8", "pyright>=1.1.390"]

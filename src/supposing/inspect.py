@@ -1,29 +1,43 @@
-"""An Inspect scorer that places each output among reference answers, in pairs, with Supposing.
+"""An Inspect scorer that places each output among reference answers, in pairs.
 
-Inspect scores one sample at a time, so this scorer ranks the model's output together with the sample's
-target texts (one or more reference answers) against your rubric, comparing two at a time. The score is the
-share of references the output is ranked above: 1.0 when it ranks first, 0.0 when it ranks last. The
-explanation gives the ranking with each text's range of places, and the metadata its place and range.
+Install with ``uv pip install 'supposing[inspect]'``. Inspect then finds the scorer by name,
+``supposing/pairwise_rank``, through the ``inspect_ai`` entry point; in Python, import it from here::
 
-    from supposing_scorer import pairwise_rank
+    from supposing.inspect import pairwise_rank
 
     Task(dataset=..., solver=generate(), scorer=pairwise_rank("Which answer is clearer and more correct?"))
 
+Inspect scores one sample at a time, so the scorer ranks the model's output together with the sample's target
+texts (one or more reference answers) against your rubric, comparing two at a time. The score is the share of
+references the output is ranked above: 1.0 when it ranks first, 0.0 when it ranks last. The explanation gives
+the ranking with each text's range of places, and the metadata the output's place and range.
+
 The judge is a Supposing judge (``judge="mock"`` is free and offline; ``"quick"`` or an OpenRouter model id
 for a real one) or, with ``model_role="grader"``, the Inspect model bound to that role
-(``--model-role grader=openai/...``), so the judge's calls go through Inspect's own model config and logs.
-Copy this file next to your task; it needs ``uv pip install supposing`` (or ``pip install supposing``).
+(``--model-role grader=...``), so the judge's calls go through Inspect's own model config and logs.
+
+This module needs inspect_ai; nothing else in ``supposing`` imports it.
 """
+# pyright: reportMissingImports=false, reportMissingModuleSource=false
+# (inspect_ai is an optional extra and is not installed for the engine's own checks.)
 from __future__ import annotations
 
 from typing import Any
 
-import anyio
-from inspect_ai.model import ChatMessageSystem, ChatMessageUser, Model, get_model
-from inspect_ai.scorer import Score, Target, mean, scorer, stderr
-from inspect_ai.solver import TaskState
+try:
+    import anyio
+    from inspect_ai.model import ChatMessageSystem, ChatMessageUser, Model, get_model
+    from inspect_ai.scorer import Score, Target, mean, scorer, stderr
+    from inspect_ai.solver import TaskState
+except ImportError as exc:  # pragma: no cover - exercised only without the extra
+    raise ImportError("supposing.inspect needs Inspect: uv pip install 'supposing[inspect]' "
+                      "(or pip install 'supposing[inspect]').") from exc
 
-from supposing import Completion, Item, RankConfig, rank, run_ranking
+from .providers import Completion
+from .ranking import Item, RankConfig
+from .runner import rank, run_ranking
+
+__all__ = ["InspectJudge", "pairwise_rank"]
 
 
 class InspectJudge:
@@ -45,8 +59,12 @@ class InspectJudge:
 
 @scorer(metrics=[mean(), stderr()])
 def pairwise_rank(rubric: str, judge: str = "quick", model_role: str | None = None, **settings: Any):
-    """Score the output by its place among the target texts. ``settings`` are RankConfig fields (``rounds``,
-    ``both_orders``, ``max_calls``, ``max_cost_usd``, ``seed``)."""
+    """Score the output by its place among the sample's target texts, judged in pairs against ``rubric``.
+
+    ``judge`` is a Supposing judge (``"mock"``, ``"quick"``, an OpenRouter model id, ``"claude_cli"``);
+    ``model_role`` (for example ``"grader"``) uses that Inspect model instead. ``settings`` are RankConfig
+    fields: ``rounds``, ``both_orders``, ``max_calls``, ``max_cost_usd``, ``seed``.
+    """
 
     async def score(state: TaskState, target: Target) -> Score:
         references = [t for t in target.target if t.strip()]

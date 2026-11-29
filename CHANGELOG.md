@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.5 (2026-11-29)
+
+### Added
+
+- **The Inspect scorer is part of the package.** `uv pip install 'supposing[inspect]'` installs Inspect alongside, and `from supposing.inspect import pairwise_rank` replaces copying `examples/inspect/supposing_scorer.py` (removed; `examples/inspect/pairwise_task.py` now imports from the package). The package registers with Inspect's `inspect_ai` entry point, so `inspect score <log> --scorer supposing/pairwise_rank -S rubric=...` works by name. `import supposing` never imports Inspect; the extra needs Python 3.10 and `inspect-ai>=0.3.202`.
+- **Cite this repository.** The repository has a `CITATION.cff`, so GitHub shows "Cite this repository" with Supposing as the author.
+
 ## 0.6.4 (2026-11-29)
 
 ### Added

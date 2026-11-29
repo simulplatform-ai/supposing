@@ -37,3 +37,28 @@ jobs:
           name: dist
           path: dist/
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
+  release:
+    # A GitHub Release per tag, its notes the version's CHANGELOG entry: the repo's Releases list, feed readers
+    # and Zenodo follow Releases, not tags.
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Release notes from CHANGELOG.md
+        run: |
+          python3 - "${GITHUB_REF_NAME#v}" > notes.md <<'PY'
+          import sys
+          version, lines = sys.argv[1], open("CHANGELOG.md").read().splitlines()
+          start = next(i for i, line in enumerate(lines) if line.startswith(f"## {version} ("))
+          end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
+          print("\n".join(lines[start + 1:end]).strip())
+          PY
+          test -s notes.md
+      - name: Create the Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then echo "Release $GITHUB_REF_NAME exists"; exit 0; fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "supposing ${GITHUB_REF_NAME#v}" --notes-file notes.md

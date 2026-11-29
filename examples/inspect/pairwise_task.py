@@ -1,6 +1,6 @@
 """Place a model's answers among reference answers with the pairwise_rank scorer. Free and offline:
 
-    uv venv && uv pip install inspect-ai supposing
+    uv venv && uv pip install 'supposing[inspect]'
     .venv/bin/inspect eval pairwise_task.py --model mockllm/model
 
 mockllm answers every question with the same fixed text, and the mock judge prefers the text with the higher
@@ -11,7 +11,8 @@ results.
 from inspect_ai import Task, task
 from inspect_ai.dataset import Sample
 from inspect_ai.solver import generate
-from supposing_scorer import pairwise_rank
+
+from supposing.inspect import pairwise_rank
 
 RUBRIC = "Which answer explains the idea more clearly and correctly to a new programmer?"
 

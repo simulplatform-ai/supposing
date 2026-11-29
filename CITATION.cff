@@ -1,0 +1,21 @@
+cff-version: 1.2.0
+message: "If you use Supposing in your work, please cite it as below."
+type: software
+title: "Supposing: document ranking with LLM judges"
+abstract: >-
+  Open-source document ranking with LLM judges: a model compares documents two at a time
+  against a rubric you write in plain words, and you get a ranking with a confidence interval
+  on every place.
+authors:
+  - name: "Supposing"
+    website: "https://supposing.app"
+repository-code: "https://github.com/simulplatform-ai/supposing"
+url: "https://supposing.app"
+license: Apache-2.0
+keywords:
+  - document ranking
+  - LLM-as-a-judge
+  - pairwise comparison
+  - Bradley-Terry
+  - confidence intervals
+  - rubric

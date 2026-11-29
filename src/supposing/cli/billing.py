@@ -1,7 +1,7 @@
 """Plan, credit and prices: `supposing billing`, `supposing pricing`, `supposing usage`.
 
-Runs on our model key are paid from the workspace's prepaid credit. Runs on your own OpenRouter key, the mock
-judge and claude_cli are never billed. Every amount comes from the API; nothing here knows a price.
+Runs on our model key are paid from the workspace's prepaid credit. Runs on your own OpenRouter key (on the
+Subscription), the mock judge and claude_cli are never billed. Every amount comes from the API; nothing here knows a price.
 """
 from __future__ import annotations
 
@@ -91,7 +91,8 @@ def show(args: argparse.Namespace) -> int:
         return OK
     print("Add credit: supposing billing topup <%s>%s" % (
         "|".join(str(x) for x in b.topup_options_usd), " or %s" % b.topup_url if b.topup_url else ""))
-    print("Runs on your own OpenRouter key (Settings) are never billed. Prices: supposing pricing")
+    print("On the Subscription, runs on your own OpenRouter key (Settings) are never billed. Free on this machine: "
+          "supposing rank with your key. Prices: supposing pricing")
     return OK
 
 
@@ -169,7 +170,7 @@ def pricing(args: argparse.Namespace) -> int:
     print("One call covers up to %s bytes of everything the judge reads: both items, the rubric and our instructions "
           "(about %s characters of English; Chinese, Japanese or Korean text uses about 3 bytes a character). A "
           "longer call counts as more than one." % (f"{unit:,}", f"{p.unit_chars:,}"))
-    line = "Runs on your own OpenRouter key are never billed."
+    line = "On the Subscription, runs on your own OpenRouter key are never billed."
     if p.min_topup_usd:
         line += " Credit is added in whole dollars, from %s." % _usd(p.min_topup_usd)
     if p.free_grant_usd > 0:
@@ -200,7 +201,7 @@ def _token_pricing(p: Any) -> int:
               % (ex["items"], ex["words_per_item"], ex["rounds"], ex["calls"], ex["model"], _usd2(ex["expected_usd"]),
                  _usd2(ex["max_usd"])))
     print()
-    line = "Runs on your own OpenRouter key are never billed."
+    line = "On the Subscription, runs on your own OpenRouter key are never billed."
     if p.min_topup_usd:
         line += " Payments are whole dollars, from %s." % _usd(p.min_topup_usd)
     print(line)
@@ -230,7 +231,8 @@ def _catalogue_pricing(p: Any) -> int:
               % (ex["items"], ex["words_per_item"], ex["rounds"], ex["calls"], ex["model"], _usd2(ex["expected_usd"]),
                  _usd2(ex["max_usd"])))
     print()
-    line = "Any other model runs on your own OpenRouter key, with no usage fee from us."
+    line = ("Any other model runs on your own OpenRouter key on the Subscription, with no usage fee from us; on your own "
+            "machine, supposing rank with your key is free.")
     if p.min_topup_usd:
         line += " Credit is added in whole dollars, from %s; $1 buys $1 of credit." % _usd(p.min_topup_usd)
     print(line)

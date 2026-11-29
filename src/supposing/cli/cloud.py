@@ -240,7 +240,8 @@ def _unavailable_hint(sp: Client, provider: str, available: list[str]) -> str:
         except CloudError:
             payments = False
         if payments:
-            return "Add credit (supposing billing topup <dollars>), or your own OpenRouter key in Settings."
+            return ("Add credit (supposing billing topup <dollars>). On the Subscription you can also use your own "
+                    "OpenRouter key; on this machine, supposing rank with your key is free.")
         return ("Payments open soon. Until then, add your own OpenRouter key in Settings to run on your own texts; "
                 "`--dry-run` shows the estimate meanwhile.")
     return "Available here: %s." % ", ".join(available or ["none"])
@@ -299,7 +300,8 @@ def run(args: argparse.Namespace) -> int:
             raise CliError("This run needs up to $%.2f of credit; %s." % (est.est_cost_usd or 0, credit),
                            code="insufficient_credit", exit_code=NEEDS_CREDIT,
                            hint="Add credit, lower the cost (fewer rounds, fewer items, or a cheaper judge model), "
-                           "or use your own OpenRouter key in Settings (never billed).", extra=billing.topup_hint(sp))
+                           "or, on the Subscription, your own OpenRouter key (never billed). Free on this machine: supposing rank.",
+                           extra=billing.topup_hint(sp))
         confirm(args, line, est.est_cost_usd == 0, "Add --max-cost to cap the spend.")
         created = sp.runs.create(dataset_id, rubric, name=args.name, **kw)
         if not args.json:
@@ -377,8 +379,8 @@ def _catalogue_models(body: dict[str, Any], args: argparse.Namespace) -> int:
     own = body.get("paid_by") == "own_key"
     print("Pass the judge column as --judge (default %s). " % body.get("default", "quick")
           + ("On your own key any OpenRouter model works too, at its list price." if own else
-             "Any other model runs on your own OpenRouter key (add it in the web app's Settings), with no usage fee "
-             "from us.")
+             "Any other model runs on your own OpenRouter key on the Subscription (no usage fee from us), or free "
+             "on this machine with supposing rank.")
           + ("" if args.dataset_id else " Add --dataset ID to price each for a run."))
     if body.get("next_cursor"):
         info("More models: narrow with --search, or use --json.")

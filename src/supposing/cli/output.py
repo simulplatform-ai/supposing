@@ -26,7 +26,7 @@ EXIT_CODES_HELP = """exit codes:
   5  the API refused the request (see the error code and hint)
   6  could not reach the API, or it failed; safe to retry
   7  the run would spend money: rerun with --yes to confirm
-  8  not enough credit: `supposing billing topup`, or use your own OpenRouter key
+  8  not enough credit: `supposing billing topup`, or `supposing rank` on this machine with your own key
   130 interrupted (a cloud run keeps going; `supposing runs watch <id>`)"""
 
 

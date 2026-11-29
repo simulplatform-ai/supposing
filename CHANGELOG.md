@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.1 (2026-11-28)
+
+### Changed
+
+- **The hosted service takes your own OpenRouter key on the Subscription only.** Messages from `supposing run`, `supposing billing`, `supposing pricing` and `supposing models` now say so: on Pay as you go, runs use the listed models paid from credit; your own key, any model and no usage fee are part of the Subscription. `supposing rank` on your own machine, with your own key, is unchanged and free.
+
 ## 0.6.0 (2026-11-28)
 
 ### Added

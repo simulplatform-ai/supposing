@@ -628,7 +628,7 @@ class Datasets:
 
 
 class BillingApi:
-    """Prepaid credit. Runs on our model key are paid from it; runs on your own key, mock and claude_cli are not."""
+    """Prepaid credit. Runs on our model key are paid from it; runs on your own key (a Subscription feature), mock and claude_cli are not."""
 
     def __init__(self, c: Client):
         self._c = c

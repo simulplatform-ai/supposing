@@ -53,7 +53,7 @@ from .rubric import Rubric
 from .runner import JudgeFunction, Ranking, RunError, rank, run_ranking
 from .store import MemoryStore, RunStore, SQLiteStore
 
-__version__ = "0.6.0"
+__version__ = "0.6.1"
 
 __all__ = [
     # Run a ranking

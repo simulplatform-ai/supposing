@@ -2,7 +2,7 @@
   "mcpServers": {
     "supposing": {
       "command": "uvx",
-      "args": ["--python", "3.12", "supposing[mcp]@latest", "mcp"]
+      "args": ["--python", "3.12", "supposing[mcp]==0.6.6", "mcp"]
     }
   }
 }

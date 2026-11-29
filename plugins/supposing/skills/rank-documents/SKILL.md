@@ -51,8 +51,8 @@ Start the run, call `get_run` until the status is `done`, then `get_results`.
 ## Without the MCP tools
 
 ```sh
-uvx supposing@latest rank <folder> --rubric "<what to prefer>" --judge mock --json      # free trial
-uvx supposing@latest rank <folder> --rubric rubric.md --dry-run                          # the estimate, nothing spent
+uvx supposing==0.6.6 rank <folder> --rubric "<what to prefer>" --judge mock --json      # free trial
+uvx supposing==0.6.6 rank <folder> --rubric rubric.md --dry-run                          # the estimate, nothing spent
 ```
 
 Docs: https://app.supposing.app/docs/guides/rank-documents-with-an-llm.md

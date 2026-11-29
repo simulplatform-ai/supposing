@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.6.6 (2026-11-29)
+
+The package itself is unchanged; this release changes the Claude Code plugin.
+
+### Changed
+
+- **The Claude Code plugin launches this exact engine version.** Its MCP server runs `uvx --python 3.12 'supposing[mcp]==0.6.6' mcp`, and its skills run `uvx supposing==0.6.6` (`check-judge`'s back-test uses `--with "supposing==0.6.6"`), instead of `@latest` and `>=0.6.1`. Each plugin update moves to the engine it was released with, so an older engine in uv's cache is never started. A test fails when the plugin's pin differs from the package version. README and docs keep bare `uvx supposing` for people.
+
+### Added
+
+- **The plugin carries its directory listing details.** `plugin.json` has an icon (`.claude-plugin/icon.png`, 512 by 512), documentation, support, privacy policy and terms links, and the plugin README says what it runs, what it sends where, and what it stores.
+
 ## 0.6.5 (2026-11-29)
 
 ### Added

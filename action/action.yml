@@ -1,0 +1,69 @@
+name: Supposing rank
+description: Rank documents or model outputs against a rubric with an LLM judge, in pairs, with a range of places for each.
+branding:
+  icon: bar-chart-2
+  color: purple
+
+inputs:
+  source:
+    description: A folder of .md, .txt and .html files (one document each), or a .jsonl, .json or .csv file (one item per row).
+    required: true
+  rubric:
+    description: What the judge should prefer, in plain words, or the path of a .md or .txt file.
+    required: true
+  judge:
+    description: quick, economy, balanced, thorough, an OpenRouter model id, or mock (free, made-up verdicts, for trying the action). Real judges need OPENROUTER_API_KEY in the environment.
+    default: quick
+  rounds:
+    description: Opponents per item. More rounds, narrower ranges.
+    default: "8"
+  max-cost:
+    description: Hard spend cap in US dollars. No judge call starts that could take the cost past it. Empty means no cap.
+    default: ""
+  args:
+    description: Other `supposing rank` flags, for example `--both-orders --top-n 3`.
+    default: ""
+  version:
+    description: The supposing version to install from PyPI, for example 0.6.4. Empty means the action's own version when you use a version tag (@v0.6.4), else the latest.
+    default: ""
+
+outputs:
+  result:
+    description: Path of the full result as JSON (the output of `supposing rank --json`).
+    value: ${{ steps.rank.outputs.result }}
+  top:
+    description: The id of the item ranked first.
+    value: ${{ steps.report.outputs.top }}
+  summary:
+    description: The verdict in one sentence.
+    value: ${{ steps.report.outputs.summary }}
+
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+    - id: rank
+      shell: bash
+      env:
+        SOURCE: ${{ inputs.source }}
+        RUBRIC: ${{ inputs.rubric }}
+        JUDGE: ${{ inputs.judge }}
+        ROUNDS: ${{ inputs.rounds }}
+        MAX_COST: ${{ inputs.max-cost }}
+        ARGS: ${{ inputs.args }}
+        VERSION: ${{ inputs.version }}
+        ACTION_REF: ${{ github.action_ref }}
+      run: |
+        result="$RUNNER_TEMP/supposing-result.json"
+        # Unpinned, a tagged action (for example @v0.6.4) installs the engine of the same version.
+        if [ -z "$VERSION" ] && [[ "$ACTION_REF" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then VERSION="${ACTION_REF#v}"; fi
+        cap=(); [ -n "$MAX_COST" ] && cap=(--max-cost "$MAX_COST")
+        read -r -a extra <<< "$ARGS"
+        uvx --from "supposing${VERSION:+==$VERSION}" supposing rank "$SOURCE" --rubric "$RUBRIC" --judge "$JUDGE" \
+          --rounds "$ROUNDS" "${cap[@]}" "${extra[@]}" --yes --json > "$result" || { code=$?; cat "$result" >&2; exit $code; }
+        echo "result=$result" >> "$GITHUB_OUTPUT"
+    - id: report
+      shell: bash
+      env:
+        RESULT: ${{ steps.rank.outputs.result }}
+      run: uv run --no-project python "$GITHUB_ACTION_PATH/report.py" "$RESULT"

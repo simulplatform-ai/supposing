@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.6.4 (2026-11-29)
+
+### Added
+
+The package itself is unchanged; these are additions to the repository: two examples, a GitHub Action and a plugin change.
+
+- **Rank from promptfoo.** `examples/promptfoo/` is a grader for promptfoo's `select-best` assertion: it compares the outputs of each test case in pairs and passes the top-ranked one, and prints every output's range of places to promptfoo's log. It runs free and offline with `judge: mock`; guide at https://app.supposing.app/docs/guides/promptfoo/.
+- **Rank from Inspect.** `examples/inspect/` is an Inspect scorer, `pairwise_rank`, that ranks each sample's output among its reference answers in pairs and scores the share of references it ranks above, with the ranking and each text's range of places in the explanation. The judge is a Supposing judge or the Inspect model bound to the `grader` role. Guide at https://app.supposing.app/docs/guides/inspect/.
+- **Rank in CI with a GitHub Action.** `action/` is a composite action, `uses: simulplatform-ai/supposing/action@v0.6.4`, that runs `supposing rank` on a folder or a file of model outputs and writes the ranking, with each item's range of places, to the job summary; outputs `top`, `summary` and `result`. A version tag installs the engine of the same version. Guide at https://app.supposing.app/docs/guides/github-action/.
+
+### Changed
+
+- **The Claude Code plugin's MCP server runs `supposing[mcp]@latest`** (`uvx --python 3.12 'supposing[mcp]@latest' mcp`), so an old cached engine is never started.
+
 ## 0.6.3 (2026-11-29)
 
 ### Fixed

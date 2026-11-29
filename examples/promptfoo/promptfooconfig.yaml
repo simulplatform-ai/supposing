@@ -1,0 +1,26 @@
+# Pick the best of three replies with Supposing as the select-best grader. Free and offline:
+#   uv venv && uv pip install supposing
+#   PROMPTFOO_PYTHON=.venv/bin/python npx promptfoo@latest eval --no-cache
+# The echo provider returns each prompt as its output, so the three prompts below are the three candidates.
+# The mock judge prefers the higher hidden [[q=...]] score; set judge: quick (and OPENROUTER_API_KEY) for a
+# real model, and replace echo with the providers you are comparing.
+description: Supposing picks the best reply, in pairs
+
+prompts:
+  - "Thank you for reaching out! We value your feedback about {{topic}}. [[q=0.2]]"
+  - "Sorry about {{topic}}. Your refund of $40 is on its way today. [[q=0.9]]"
+  - "Refund sent for {{topic}}. Sorry. [[q=0.6]]"
+
+providers:
+  - echo
+
+tests:
+  - vars:
+      topic: the late delivery
+    assert:
+      - type: select-best
+        value: Which reply to an angry customer is most likely to keep them? Prefer specific, short and honest.
+        provider:
+          id: file://supposing_grader.py
+          config:
+            judge: mock

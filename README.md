@@ -298,6 +298,7 @@ Nothing in the method is new; this packages it, with a range on every place and 
 - Keep runs anywhere by implementing the three-method `RunStore` protocol (`load`, `add`, `update`).
 - Use any model by implementing the two-method `Provider` protocol (`complete`, `close`, plain or `async`; [`examples/custom_judge.py`](https://github.com/simulplatform-ai/supposing/blob/main/examples/custom_judge.py)), or pass a judge function (above).
 - `SYSTEM_PROMPT` is exactly what the judge is told.
+- Rank from your eval tool: [promptfoo](https://app.supposing.app/docs/guides/promptfoo/) and [Inspect](https://app.supposing.app/docs/guides/inspect/) (code in [`examples/`](https://github.com/simulplatform-ai/supposing/tree/main/examples)), or rank in CI with the [GitHub Action](https://app.supposing.app/docs/guides/github-action/) (`uses: simulplatform-ai/supposing/action@v0.6.4`).
 
 Public names are those in `supposing.__all__`; everything else may change.
 

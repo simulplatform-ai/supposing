@@ -26,9 +26,10 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from common import agreement, fetch, judge_pairs, provider_for, ratings_from, score_alone, spearman  # noqa: E402
+from common import agreement, concordance, fetch, judge_pairs, provider_for, ratings_from, score_alone, spearman  # noqa: E402
 
-from supposing import Item, RankConfig  # noqa: E402
+from supposing import Comparison, Item, RankConfig, results  # noqa: E402
+from supposing.report import judge_checks  # noqa: E402
 
 HERE = Path(__file__).parent
 CACHE = Path.home() / ".cache" / "supposing" / "backtest_ellipse"
@@ -40,6 +41,44 @@ PASSWORDS = {"ELLIPSE_Final_github_test.zip": b"ellipse_test",
              "ellipsis_raw_rater_scores_anon_all_essay.zip": b"ellipse_raw_data"}
 PROMPT, N, SEED = "Distance learning", 100, 20261121
 VERDICTS = HERE / "verdicts-haiku-2026-11-21.json"
+# Equal budget (see README.md): pairwise at scoring's 100 calls and at the engine's default 400, from the recorded
+# verdicts. Each draw keeps one of the two recorded orders of every pair, by coin flip, as a run judging each pair
+# once would; DRAWS draws with seed BUDGET_SEED.
+BUDGETS = {100: 2, 400: 8}  # calls: rounds kept (50 pairs a round)
+DRAWS, BUDGET_SEED = 200, 1
+
+
+def fit(items: list[Item], verdicts: list[dict], quick: bool = False) -> dict:
+    comps = [Comparison(id="v%d" % i, round=v["round"], pair_id=v["pair_id"], item_a=v["a"], item_b=v["b"],
+                        status="done", winner_item=v["winner"], tie=bool(v.get("tie")))
+             for i, v in enumerate(verdicts)]
+    return results(items, comps, seed=SEED, quick=quick)
+
+
+def same_order(items: list[Item], rows: list[dict], verdicts: list[dict]) -> float:
+    # quick=True samples fewer draws behind the ranges; the ratings themselves are the same.
+    rating = {e["item_id"]: e["rating"] for e in fit(items, verdicts, quick=True)["leaderboard"]}
+    return concordance([rating[r["id"]] for r in rows], [r["overall"] for r in rows], list(range(len(rows))))
+
+
+def equal_budget(items: list[Item], rows: list[dict], verdicts: list[dict]) -> dict:
+    """Same-order agreement of pairwise at fewer calls, from verdicts judged in both orders (no judge calls)."""
+    pairs: dict[tuple[int, int], list[dict]] = {}
+    for v in verdicts:
+        pairs.setdefault((v["round"], v["pair_id"]), []).append(v)
+    if any(len(g) != 2 for g in pairs.values()):
+        return {}
+    rng = random.Random(BUDGET_SEED)
+    out = {}
+    for rounds in BUDGETS.values():
+        kept = [g for (rnd, _), g in sorted(pairs.items()) if rnd <= rounds]
+        vals = sorted(same_order(items, rows, [rng.choice(g) for g in kept]) for _ in range(DRAWS))
+        # The run's own order: the first of each pair's two verdicts, the order the engine drew for it. One draw.
+        own = same_order(items, rows, [g[0] for g in kept])
+        out["%d calls (%d rounds, one order)" % (len(kept), rounds)] = {
+            "same_order_mean": round(sum(vals) / len(vals), 3), "same_order_p5": round(vals[int(0.05 * DRAWS)], 3),
+            "same_order_p95": round(vals[int(0.95 * DRAWS) - 1], 3), "runs_own_order": round(own, 3)}
+    return out
 
 
 def read_csv(zip_path: Path) -> list[dict]:
@@ -100,6 +139,12 @@ async def main() -> None:
               "human": "mean of two raters ('Overall'), pairs with different scores only",
               "rater_vs_rater_spearman": round(spearman([r["r1"] for r in rows], [r["r2"] for r in rows]), 3),
               "results": {k: agreement(v, human) for k, v in preds.items()}}
+    budget = equal_budget(items, rows, recorded["pairwise"])
+    if budget:
+        report["pairwise_at_fewer_calls"] = budget
+    checks = judge_checks(fit(items, recorded["pairwise"])["diagnostics"])
+    report["judge_checks"] = {"grade": checks["grade"], "line": checks["line"],
+                              "checks": {c["label"]: [c["shown"], c["grade"]] for c in checks["checks"]}}
     print(json.dumps(report, indent=1))
 
 

@@ -37,5 +37,45 @@
    "spearman_lo": 0.002,
    "spearman_hi": 0.338
   }
+ },
+ "pairwise_at_fewer_calls": {
+  "100 calls (2 rounds, one order)": {
+   "same_order_mean": 0.736,
+   "same_order_p5": 0.706,
+   "same_order_p95": 0.762,
+   "runs_own_order": 0.707
+  },
+  "400 calls (8 rounds, one order)": {
+   "same_order_mean": 0.829,
+   "same_order_p5": 0.807,
+   "same_order_p95": 0.851,
+   "runs_own_order": 0.827
+  }
+ },
+ "judge_checks": {
+  "grade": "poor",
+  "line": "Treat with care: the judge often changed its mind when the two texts swapped places (same winner in both orders 61%; 1 more check is poor). Read some comparisons before relying on this ranking.",
+  "checks": {
+   "Same winner in both orders": [
+    "61%",
+    "poor"
+   ],
+   "First-shown text wins": [
+    "64%",
+    "poor"
+   ],
+   "Split-half reliability": [
+    "0.71",
+    "caution"
+   ],
+   "Verdicts the ranking explains": [
+    "79%",
+    null
+   ],
+   "Length vs rating": [
+    "+0.29",
+    "good"
+   ]
+  }
  }
 }

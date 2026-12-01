@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from ..cloud import Client, CloudError, Run, api_judge, config_path, remove_config, resolve, write_config
-from ..cloud.config import KEY_PREFIX
+from ..cloud.config import key_problem
 from ..cloud.records import is_table
 from ..ranking import RankConfig
 from . import billing, telemetry
@@ -65,9 +65,11 @@ def login(args: argparse.Namespace) -> int:
     if not key:
         info("Create an API key in the web app under Developers, then paste it here.")
         key = getpass.getpass("API key: ").strip()
-    if not key.startswith(KEY_PREFIX):
-        raise CliError("That doesn't look like an API key: keys start with %s." % KEY_PREFIX, code="invalid_api_key",
-                       exit_code=AUTH, hint="Create one in the web app under Developers.")
+    problem = key_problem(key)
+    if problem:
+        raise CliError("That isn't a whole API key: it %s." % problem, code="invalid_api_key", exit_code=AUTH,
+                       hint="Paste the whole key; it was shown once when you created it. Lost it? Create a new one "
+                            "in the web app under Developers.")
     url = resolve(api_url=args.api_url).api_url
     with Client(api_key=key, api_url=url, source="cli") as sp:
         me = sp.me()  # check the key works before saving it
@@ -102,7 +104,8 @@ def whoami(args: argparse.Namespace) -> int:
             emit_json({**me.to_dict(), "api_url": sp.api_url, "key_from": source,
                        "balance_usd": bill.balance_usd if bill else None})
         else:
-            print("%s (%s), key from %s, API %s" % (me.org_name, me.org_id, source, sp.api_url))
+            access = " (%s key)" % me.scope if me.scope else ""
+            print("%s (%s), key from %s%s, API %s" % (me.org_name, me.org_id, source, access, sp.api_url))
             if bill:
                 print("Credit balance $%.2f. Details: supposing billing" % bill.balance_usd)
     return OK
@@ -135,6 +138,8 @@ def _push(sp: Client, folder: Path, name: str | None, quiet: bool, reuse: bool =
         if ds.skipped:
             info("Skipped %d: %s" % (len(ds.skipped), ", ".join(s["path"] for s in ds.skipped[:5])
                                             + (" ..." if len(ds.skipped) > 5 else "")))
+        for note in (ds.raw.get("warnings") or [])[:5]:  # e.g. "notes.txt: not UTF-8; read as Windows-1252"
+            info(note)
     return ds
 
 
@@ -164,13 +169,14 @@ def datasets_list(args: argparse.Namespace) -> int:
 def datasets_get(args: argparse.Namespace) -> int:
     with _client(args) as sp:
         ds = sp.datasets.get(args.dataset_id)
+        items = list(sp.datasets.iter_items(ds.id))  # the API pages them (GET /v1/datasets/{id}/items)
     if args.json:
-        emit_json(ds.to_dict())
+        emit_json({**ds.to_dict(), "items": [i.to_dict() for i in items]})
         return OK
     print("%s  %d items  %s" % (ds.name, ds.n_items, ds.id))
-    if ds.items:
+    if items:
         print()
-        print(table([[i.id, str(i.n_words), i.title] for i in ds.items], ["item id", "words", "title"], right={1}))
+        print(table([[i.id, str(i.n_words), i.title] for i in items], ["item id", "words", "title"], right={1}))
     return OK
 
 
@@ -187,9 +193,9 @@ def datasets_delete(args: argparse.Namespace) -> int:
 # --- runs -----------------------------------------------------------------------------------------------------
 
 def _progress_text(run: Run, leader: str | None = None) -> str:
-    p = run.progress
+    p = run.calls
     total = max(p.total, run.planned_calls)
-    text = "%s · round %d · %d/%d calls · $%.4f" % (run.status, p.round, p.done, total, p.cost_usd)
+    text = "%s · round %d · %d/%d calls · $%.4f" % (run.status, run.round, p.done, total, run.cost_usd)
     return text + (" · leading: %s" % leader if leader else "")
 
 
@@ -199,7 +205,7 @@ def _follow(sp: Client, args: argparse.Namespace, run: Run, estimate: dict[str, 
     args.interrupt_hint = "The run keeps going on the server. Follow it again: supposing runs watch %s" % run.id
     bar = ProgressLine()
     run = sp.runs.wait(run.id, on_progress=lambda r: bar.update(_progress_text(r)), poll_interval=1.0,
-                       on_event=lambda e: bar.update(_progress_text(e.run, e.leaders[0].title if e.leaders else None)))
+                       on_event=lambda e: bar.update(_progress_text(e.data, e.leaders[0].title if e.leaders else None)))
     bar.end()
     results = sp.runs.results(run.id)
     rows = _all_comparisons(sp, run.id) if getattr(args, "with_comparisons", False) else None
@@ -207,11 +213,12 @@ def _follow(sp: Client, args: argparse.Namespace, run: Run, estimate: dict[str, 
         emit_json(result_document(run.to_dict(), estimate, results.to_dict(), skipped, rows))
     else:
         if run.status != "done":
-            info("Run %s %s%s" % (run.id, run.status, ": %s" % run.error if run.error else "."))
-        print_results(results.to_dict())
-        if run.note:
-            print(run.note)
-        print("Cost $%.4f. Every verdict: supposing comparisons %s" % (run.progress.cost_usd, run.id))
+            info("Run %s %s%s" % (run.id, run.status, ": %s (%s)" % (run.error.message, run.error.code)
+                                  if run.error else "."))
+        print_results(results.to_dict(), scores=getattr(args, "scores", False))
+        if run.status_message:
+            print(run.status_message)
+        print("Cost $%.4f. Every verdict: supposing comparisons %s" % (run.cost_usd, run.id))
         if rows is not None:
             print()
             print_comparisons(rows)
@@ -276,33 +283,40 @@ def run(args: argparse.Namespace) -> int:
         rubric = rubric_text(args.rubric)
         kw: dict[str, Any] = dict(judge=api_judge(args.judge, args.model), max_cost_usd=args.max_cost,
                                   **ranking_options(args), **told)
+        if args.max_chars == "none":  # the API reads up to a limit: set it to the longest document (sp-m1d.79)
+            kw.pop("max_chars", None)
+            full = (sp.runs.estimate(dataset_id, rubric, **kw).raw.get("long_items") or {}).get("full_max_chars")
+            if full:
+                kw["max_chars"] = full
         est = sp.runs.estimate(dataset_id, rubric, **kw)
         telemetry.note(local=False, provider=provider, model=judge["model"], level=judge["level"],
                        items=est.raw.get("n_items"), rounds=kw.get("rounds") or RankConfig().rounds,
                        both_orders=bool(kw.get("both_orders")))
-        line = est.describe()
-        credit = billing.balance_after(sp, est)  # billed runs: what the credit will be after
+        line = est.describe()  # says how many items would be cut, and the max_chars that reads them in full
+        credit = billing.balance_after(est)  # billed runs: what the credit will be after
         if credit:
             line += "; " + credit
+        # What the API would refuse, from the estimate's blockers: estimate and start agree (sp-m1d.41).
+        short = _blocker_error(sp, est, credit) if est.blockers else None
         if args.dry_run:
-            blocked = {"code": missing.code, "message": missing.message, "hint": missing.hint} if missing else None
+            stop = missing or short  # what the real start would refuse (sp-m1d.75)
+            blocked = {"code": stop.code, "message": stop.message, "hint": stop.hint, **(stop.extra or {})} \
+                if stop else None
             if args.json:
                 emit_json({"estimate": est.to_dict(), "dataset_id": dataset_id, "skipped": skipped,
                            "can_start": blocked is None, "blocked_by": blocked})
             else:
                 info("Estimate: %s" % line)
-                if missing:
-                    info("Can't start yet: %s %s" % (missing.message, missing.hint or ""))
+                if stop:
+                    top_up = (stop.extra or {}).get("topup_command")
+                    info("Can't start yet: %s %s%s" % (stop.message, stop.hint or "",
+                                                       " Top up: %s" % top_up if top_up else ""))
                 else:
                     info("Start it: supposing run %s --rubric ... (same flags)" % dataset_id)
             return OK
-        if credit and "short by" in credit:  # the API would refuse it: say so before asking to spend
-            raise CliError("This run needs up to $%.2f of credit; %s." % (est.est_cost_usd or 0, credit),
-                           code="insufficient_credit", exit_code=NEEDS_CREDIT,
-                           hint="Add credit, lower the cost (fewer rounds, fewer items, or a cheaper judge model), "
-                           "or, on the Subscription, your own OpenRouter key (never billed). Free on this machine: supposing rank.",
-                           extra=billing.topup_hint(sp))
-        confirm(args, line, est.est_cost_usd == 0, "Add --max-cost to cap the spend.")
+        if short:
+            raise short
+        confirm(args, line, est.cost_usd.max == 0, "Add --max-cost to cap the spend.")
         created = sp.runs.create(dataset_id, rubric, name=args.name, **kw)
         if not args.json:
             info("Started run %s." % created.id)
@@ -316,20 +330,28 @@ def run(args: argparse.Namespace) -> int:
         return _follow(sp, args, created, est.to_dict(), skipped)
 
 
-REASONS = {"needs_credit": "needs credit", "tier_not_covered": "not on our key: use your own",
+def _blocker_error(sp: Client, est: Any, credit: str | None) -> CliError:
+    """An estimate's first blocker as the error the start would raise, with the top-up link for credit."""
+    b = est.blockers[0]
+    if b.code == "insufficient_credit":
+        message = ("This run holds at most %s of credit while it runs; %s." % (billing.usd(est.held_usd or 0), credit)
+                   if credit else b.message)
+        return CliError(message, code=b.code, exit_code=NEEDS_CREDIT,
+                        hint="Add credit, lower the cost (fewer rounds, fewer items, or a cheaper judge model), or, on "
+                        "the Subscription, your own OpenRouter key (never billed). Free on this machine: supposing "
+                        "rank.", extra=billing.topup_hint(sp))
+    from . import _from_cloud  # the API's code to the CLI's exit code, as for any refusal
+    return _from_cloud(CloudError(b.message, code=b.code, hint=b.hint))
+
+
+REASONS = {"needs_credit": "needs credit", "not_in_catalogue": "not on credit: use your own key",
            "payments_off": "payments open soon", "not_zero_retention": "keeps data", "no_key": "needs a key",
            "price_unknown": "price unknown right now"}
 
 
-def _price(o: dict[str, Any]) -> str:
-    lo, hi = o.get("est_run_usd_min"), o.get("est_run_usd_max")
-    if hi is None:
-        return ""
-    return "$%.2f" % hi if lo in (None, hi) else "$%.2f-%.2f" % (lo, hi)
-
-
 def _mtok(o: dict[str, Any]) -> str:
-    i, out = o.get("usd_per_mtok_input"), o.get("usd_per_mtok_output")
+    p = o.get("prices") or {}
+    i, out = p.get("usd_per_mtok_input"), p.get("usd_per_mtok_output")
     return "" if i is None or out is None else "$%s / $%s" % (_num(i), _num(out))
 
 
@@ -344,13 +366,11 @@ def _num(x: float) -> str:
     return ("%.4f" % x).rstrip("0").rstrip(".") if x < 1 else "%.2f" % x
 
 
-def _catalogue_models(body: dict[str, Any], args: argparse.Namespace) -> int:
-    """Catalogue pricing: four levels, each model at our price per million tokens read / written, open-weight models
-    marked; any other model only on your own key."""
-    listed = body.get("catalogue") or []
-    seen = {o["id"] for o in listed}
-    extra = [o for o in body.get("data") or [] if o["id"] not in seen]
-    rows = [*listed, *extra, *(body.get("local") or [])]
+def _catalogue_models(body: dict[str, Any], args: argparse.Namespace, paid_by: str | None) -> int:
+    """Four levels, each model at our price per million tokens read / written, open-weight models
+    marked; any other model only on your own key. GET /v1/models is one list: catalogue, other, local."""
+    rows = list(body.get("data") or [])
+    default = next((o.get("level") for o in rows if o.get("default")), None) or "quick"
 
     def judge(o: dict[str, Any]) -> str:
         return o["level"] if o.get("recommended") and o.get("level") else o["id"]
@@ -362,22 +382,22 @@ def _catalogue_models(body: dict[str, Any], args: argparse.Namespace) -> int:
         return ", ".join(out)
 
     def about(o: dict[str, Any]) -> str:
-        x = o.get("est_run_usd_expected")
+        x = (o.get("cost_usd") or {}).get("expected")
         return "" if x is None else "about " + _small(x)
 
     def per_call(o: dict[str, Any]) -> str:
-        usd = o.get("price_per_call_usd")
+        usd = (o.get("cost_usd") or {}).get("per_call")
         return "" if usd is None else _small(usd)
 
     print(table([[o.get("level") or "", judge(o), o.get("name") or "", _mtok(o), per_call(o),
-                  *([about(o), "" if o.get("est_run_usd_max") is None else _small(o["est_run_usd_max"])]
+                  *([about(o), "" if (o.get("cost_usd") or {}).get("max") is None else _small(o["cost_usd"]["max"])]
                               if args.dataset_id else []), notes(o)] for o in rows],
                 ["level", "judge", "model", "per 1M read / written", "a comparison",
                  *(["this run", "at most"] if args.dataset_id else []), "notes"],
                 right={4, 5, 6} if args.dataset_id else {4}))
     print()
-    own = body.get("paid_by") == "own_key"
-    print("Pass the judge column as --judge (default %s). " % body.get("default", "quick")
+    own = paid_by == "own_key"
+    print("Pass the judge column as --judge (default %s). " % default
           + ("On your own key any OpenRouter model works too, at its list price." if own else
              "Any other model runs on your own OpenRouter key on the Subscription (no usage fee from us), or free "
              "on this machine with supposing rank.")
@@ -391,39 +411,15 @@ def models(args: argparse.Namespace) -> int:
     """The judges to pick from: the levels first, then any OpenRouter model, priced for a dataset."""
     run: dict[str, Any] = {"rounds": args.rounds, "both_orders": args.both_orders or None}
     if args.top_n:
-        run.update(goal="top_n", top_n=args.top_n)
+        run.update(top_n=args.top_n)
     flt = "zdr" if args.zdr else "cheapest" if args.cheapest else None
     with _client(args) as sp:
         body = sp.models(args.dataset_id, filter=flt, q=args.search, limit=args.limit, **run)
+        paid_by = None if args.json else sp.settings().get("paid_by")
     if args.json:
         emit_json(body)
         return OK
-    if body.get("pricing") == "catalogue":
-        return _catalogue_models(body, args)
-    seen = {o["id"] for o in body.get("levels") or []}
-    rows = [*(body.get("levels") or []), *(o for o in body.get("data") or [] if o["id"] not in seen),
-            *(body.get("local") or [])]
-
-    def notes(o: dict[str, Any]) -> str:
-        out = ["no retention"] if o.get("zdr") else []
-        if not o.get("available", True):
-            out.append(REASONS.get(o.get("unavailable_reason") or "", "unavailable"))
-        return ", ".join(out)
-
-    def per_call(o: dict[str, Any]) -> str:
-        usd = o.get("price_per_call_usd")
-        return "" if usd is None else ("$%.4f" % usd).rstrip("0") if usd < 0.01 else "$%.3f" % usd
-
-    print(table([[o.get("level") or o["id"], o.get("name") or "", o.get("tier") or "", per_call(o),
-                  *([_price(o)] if args.dataset_id else []), notes(o)] for o in rows],
-                ["judge", "model", "tier", "per call", *(["this run"] if args.dataset_id else []), "notes"],
-                right={3, 4} if args.dataset_id else {3}))
-    print()
-    print("Pass the first column as --judge (default %s)." % body.get("default", "quick")
-          + ("" if args.dataset_id else " Add --dataset ID to price each for a run."))
-    if body.get("next_cursor"):
-        info("More models: narrow with --search, or use --json.")
-    return OK
+    return _catalogue_models(body, args, paid_by)
 
 
 def runs_list(args: argparse.Namespace) -> int:
@@ -434,8 +430,8 @@ def runs_list(args: argparse.Namespace) -> int:
     elif not page.data:
         print("No runs yet. Start one: supposing run ./folder --rubric \"...\"")
     else:
-        print(table([[r.id, r.status, "%d/%d" % (r.progress.done, max(r.progress.total, r.planned_calls)),
-                      "$%.4f" % r.progress.cost_usd, _short_time(r.raw.get("created_at")), r.name] for r in page.data],
+        print(table([[r.id, r.status, "%d/%d" % (r.calls.done, max(r.calls.total, r.planned_calls)),
+                      "$%.4f" % r.cost_usd, _short_time(r.raw.get("created_at")), r.name] for r in page.data],
                     ["id", "status", "calls", "cost", "created", "name"], right={2, 3}))
     return OK
 
@@ -451,9 +447,9 @@ def runs_get(args: argparse.Namespace) -> int:
     print("dataset %s (%s) · judge %s" % (r.dataset_name, r.dataset_id, judge_label(r.judge)))
     print("rubric: %s" % r.config.get("rubric"))
     if r.error:
-        print("error: %s" % r.error)
-    if r.note:
-        print(r.note)
+        print("error: %s (code %s)" % (r.error.message, r.error.code))
+    if r.status_message:
+        print(r.status_message)
     return OK
 
 
@@ -468,7 +464,7 @@ def runs_cancel(args: argparse.Namespace) -> int:
     if args.json:
         emit_json(r.to_dict())
     else:
-        print("Run %s is %s; %d calls were made." % (r.id, r.status, r.progress.done))
+        print("Run %s is %s; %d calls were made." % (r.id, r.status, r.calls.done))
     return OK
 
 
@@ -478,7 +474,7 @@ def results(args: argparse.Namespace) -> int:
     if args.json:
         emit_json(res.to_dict())
     else:
-        print_results(res.to_dict())
+        print_results(res.to_dict(), scores=getattr(args, "scores", False))
     return OK
 
 

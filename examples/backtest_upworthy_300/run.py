@@ -122,7 +122,7 @@ class Guarded:
                 except ProviderError as exc:
                     self.counter.add(self.model, self.arm, False)
                     log({"event": "provider_error", "model": self.model, "arm": self.arm,
-                         "retryable": exc.retryable, "error": str(exc)[:200]})
+                         "retryable": exc.retryable, "fatal": exc.fatal, "error": str(exc)[:200]})
                     if not exc.retryable or waited >= MAX_WAIT_S:
                         raise Outage(str(exc)) from exc
             await asyncio.sleep(delay)

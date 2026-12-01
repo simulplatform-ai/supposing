@@ -42,10 +42,10 @@ class Rubric:
     def load(cls, path: str | Path) -> Rubric:
         """Read a Markdown or text file. Without a ``# Name`` line the file's stem is the name."""
         p = Path(path)
-        return cls.from_markdown(p.read_text(), name=p.stem)
+        return cls.from_markdown(p.read_text(encoding="utf-8-sig"), name=p.stem)
 
     def save(self, path: str | Path) -> None:
-        Path(path).write_text(self.to_markdown())
+        Path(path).write_text(self.to_markdown(), encoding="utf-8")
 
 
 def as_text(rubric: str | Rubric) -> str:

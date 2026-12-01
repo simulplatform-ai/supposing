@@ -125,7 +125,7 @@ async def judge_pairs(items: list[Item], rubric: str, provider, cfg: RankConfig,
     def progress(done: int, planned: int) -> None:
         print("\rpairwise: %d/%d judge calls" % (done, planned), end="", flush=True, file=sys.stderr)
 
-    ranking = await run_ranking(items, rubric, provider, cfg, SQLiteStore(store_path), run_id=run_id,
+    ranking = await run_ranking(items, rubric, provider, cfg, store=SQLiteStore(store_path), run_id=run_id,
                                 concurrency=concurrency, on_progress=progress)
     print(file=sys.stderr)
     return [{"round": c.round, "pair_id": c.pair_id, "a": c.item_a, "b": c.item_b, "winner": c.winner_item,

@@ -25,7 +25,7 @@ def local() -> Client:
 async def test_same_tools_as_the_hosted_server():
     async with local() as client:
         tools = {t.name: t for t in (await client.list_tools()).tools}
-        assert set(tools) == {"list_samples", "rank_documents", "get_run", "get_results", "compare_options"}
+        assert set(tools) == {"list_samples", "rank_documents", "get_run", "cancel_run", "get_results", "compare_options"}
         from supposing import __version__
         assert client.server_info.version == __version__
         assert "folder" in tools["rank_documents"].input_schema["properties"]
@@ -34,6 +34,8 @@ async def test_same_tools_as_the_hosted_server():
             a = tools[name].annotations
             assert tools[name].title and a is not None and a.destructive_hint is False, name
             assert (a.read_only_hint, a.idempotent_hint, a.open_world_hint) == (read_only, read_only, False), name
+        c = tools["cancel_run"].annotations
+        assert c is not None and (c.read_only_hint, c.destructive_hint, c.idempotent_hint) == (False, False, True)
 
 
 async def test_compare_options_locally():
@@ -44,12 +46,12 @@ async def test_compare_options_locally():
         assert not res.is_error, text(res)
         data = res.structured_content
         assert data["final"] and data["run"]["status"] == "done"
-        assert data["run"]["progress"]["done"] == 48  # 4 options: 8 verdicts per pair
+        assert data["run"]["calls"]["done"] == 48  # 4 options: 8 verdicts per pair
         assert data["ranking"]["leaderboard"][0]["title"] == "option 2" and data["winner"] == "option 2"
         assert text(res).startswith("option 2 wins: the judge preferred it in ")
         res = await client.call_tool("compare_options", {"rubric": "Which is clearest?", "options": options,
                                                          "judge": MOCK, "both_orders": True})
-        assert res.structured_content["run"]["progress"]["done"] == 48  # already both orders: the same
+        assert res.structured_content["run"]["calls"]["done"] == 48  # already both orders: the same
 
 
 async def test_rank_a_sample():
@@ -189,7 +191,7 @@ async def test_two_options_with_a_decisive_judge_name_a_winner():
         res = await client.call_tool("compare_options", {"rubric": "Which is better?", "judge": MOCK,
                                                          "options": ["Clear. [[q=0.95]]", "Vague. [[q=0.05]]"]})
     data = res.structured_content
-    assert data["run"]["progress"]["done"] == 8 and data["winner"] == "option 1"
+    assert data["run"]["calls"]["done"] == 8 and data["winner"] == "option 1"
     assert text(res).startswith("option 1 wins: the judge preferred it in 8 of 8 calls against option 2.")
     assert data["head_to_head"] == [{"a": "option 1", "b": "option 2", "a_wins": 8, "b_wins": 0}]
 
@@ -198,7 +200,7 @@ async def test_three_options_and_a_split_judge(monkeypatch):
     async with local() as client:
         res = await client.call_tool("compare_options", {"rubric": "Which is better?", "judge": MOCK, "options": [
             "Best. [[q=0.95]]", "Middle. [[q=0.5]]", "Worst. [[q=0.05]]"]})
-        assert res.structured_content["run"]["progress"]["done"] == 24
+        assert res.structured_content["run"]["calls"]["done"] == 24
         assert res.structured_content["winner"] == "option 1", text(res)
 
         # A judge that always prefers whichever text it reads first: every pair splits, so nobody wins.

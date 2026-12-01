@@ -12,13 +12,14 @@ SEARCH_BUDGET = 10_000  # steps spent looking for a round with no rematches befo
 
 
 def make_round(item_ids: list, ratings: dict | None, played: set, games: dict, rng: random.Random,
-               pairing: str = "swiss") -> list:
+               pairing: str = "swiss", exhausted: frozenset | set = frozenset()) -> list:
     """Pair every item at most once. Returns a list of (a, b) tuples.
 
     swiss: items with similar current ratings meet, which is where a comparison is most
     informative. random: uniform pairing. Either way, a pair that has already met is only
     paired again when no round without rematches exists (or none is found within
-    ``SEARCH_BUDGET`` steps). With an odd count, one of the items that have played most sits out.
+    ``SEARCH_BUDGET`` steps). A pair in ``exhausted`` (judged in every order it may be) never meets again,
+    so such a round can leave some items out. With an odd count, one of the items that have played most sits out.
     """
     ids = list(item_ids)
     if len(ids) < 2:
@@ -41,11 +42,19 @@ def make_round(item_ids: list, ratings: dict | None, played: set, games: dict, r
             return pairs
         if budget[0] <= 0:
             break
+    if exhausted:  # rematches are needed: take a full round of pairs that may still meet, if there is one
+        budget = [SEARCH_BUDGET]
+        for bye in byes:
+            pairs = _fresh_matching([i for i in ids if i != bye], exhausted, budget)
+            if pairs is not None:
+                return pairs
+            if budget[0] <= 0:
+                break
     order = [i for i in ids if i != byes[0]]
-    return _fewest_rematches(order, played)
+    return [p for p in _fewest_rematches(order, played) if frozenset(p) not in exhausted]
 
 
-def _fresh_matching(order: list, played: set, budget: list) -> list | None:
+def _fresh_matching(order: list, played: set | frozenset, budget: list) -> list | None:
     """Pair ``order`` with no rematches, each item taking the earliest fresh partner that still lets the
     rest be paired. Depth-first with backtracking; None if impossible or the budget runs out."""
     # Each frame: (items still to pair, index of the next candidate partner for the first of them).

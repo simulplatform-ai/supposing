@@ -43,7 +43,7 @@ def test_full_ranking_groups_are_clear_tiers():
 
 def check_run(n: int, top_n: int, sd: float, seed: int) -> None:
     theta = np.random.default_rng(seed).normal(0, sd, n)
-    items, comps = judge_run(theta, RankConfig(rounds=8, goal="top_n", top_n=top_n, seed=seed), seed=seed)
+    items, comps = judge_run(theta, RankConfig(rounds=8, top_n=top_n, seed=seed), seed=seed)
     res = results(items, comps, top_n=top_n, seed=seed)
     board, groups = res["leaderboard"], res["groups"]
     # The groups partition the leaderboard in rank order.

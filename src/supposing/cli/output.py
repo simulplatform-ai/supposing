@@ -7,7 +7,7 @@ from typing import Any
 
 # Exit codes. Documented in `supposing --help` and docs/cli.md; keep the three in step.
 OK = 0
-RUN_FAILED = 1  # the run finished but failed or was canceled
+RUN_FAILED = 1  # the run finished but failed or was canceled, or an unexpected error
 USAGE = 2  # bad arguments, or a folder with nothing to rank
 AUTH = 3  # no API key, or the key was refused
 NOT_FOUND = 4
@@ -18,8 +18,8 @@ NEEDS_CREDIT = 8  # the workspace's credit doesn't cover the run: top up, lower 
 INTERRUPTED = 130
 
 EXIT_CODES_HELP = """exit codes:
-  0  success
-  1  the run finished but failed or was canceled
+  0  success, also when --max-cost or --max-calls ended the run early (--json: run.stopped_by)
+  1  the run finished but failed or was canceled, or an unexpected error (internal_error)
   2  usage error: bad arguments, or nothing to rank
   3  no API key, or the key was refused (run `supposing login`)
   4  not found
@@ -95,14 +95,58 @@ def table(rows: list[list[str]], header: list[str], right: set[int] | None = Non
 
 
 def _item_label(e: dict[str, Any]) -> str:
-    """The title, and your id for the item when it says something the title doesn't."""
+    """The title, and your id for the item when it says something the title doesn't; marked when the judge read
+    only part of it."""
     title = str(e.get("title") or e["item_id"])
     sid = e.get("source_id")
-    return "%s [%s]" % (title, sid) if sid and sid != title and sid not in title else title
+    label = "%s [%s]" % (title, sid) if sid and sid != title and sid not in title else title
+    if e.get("truncated"):
+        label += " (read %s of %s characters)" % (f"{e.get('n_chars_read') or 0:,}", f"{e.get('n_chars') or 0:,}")
+    return label
 
 
-def print_results(res: dict[str, Any]) -> None:
-    """The human view of a Results body: the verdict sentence, then the leaderboard, then what intervals mean."""
+def score_range(e: dict[str, Any]) -> str:
+    """A rating's interval in words a reader can use: an end that no verdict limits (an unbeaten or winless item,
+    ``open_end``) is said as "or more" / "or less", and no number below 0 is printed."""
+    lo, hi = max(0.0, float(e["rating_lo"])), float(e["rating_hi"])
+    if e.get("open_end") == "high":
+        return "%.0f or more" % lo
+    if e.get("open_end") == "low":
+        return "%.0f or less" % hi
+    return "%.0f to %.0f" % (lo, hi)
+
+
+def _head_to_head(board: list[dict[str, Any]]) -> str:
+    """Two items: the record as a sentence, instead of a table of ranges."""
+    a, b = board
+    na, nb = _item_label(a), _item_label(b)
+    wins, losses, ties = a.get("wins", 0), a.get("losses", 0), a.get("ties", 0)
+    n = wins + losses + ties
+    if not n:
+        return "No verdict between %s and %s." % (na, nb)
+    if wins == n:
+        return "%s beat %s in %s." % (na, nb, "both orders" if n == 2 else "all %d comparisons" % n if n > 1
+                                      else "their one comparison")
+    if losses == n:
+        return "%s beat %s in %s." % (nb, na, "both orders" if n == 2 else "all %d comparisons" % n if n > 1
+                                      else "their one comparison")
+    return "%s won %d and %s won %d of %d comparisons%s." % (na, wins, nb, losses, n,
+                                                             ", %d tied" % ties if ties else "")
+
+
+def _flagged(board: list[dict[str, Any]]) -> None:
+    """Items that seem to speak to the judge: a text match, never part of a verdict, so read them first."""
+    flagged = [e for e in board if e.get("addresses_judge")]
+    for e in flagged[:5]:
+        print("! %s may address the judge (%r): read it before trusting its place." % (_item_label(e),
+                                                                                       e["addresses_judge"]))
+    if len(flagged) > 5:
+        print("! %d more items may address the judge (addresses_judge in --json)." % (len(flagged) - 5))
+
+
+def print_results(res: dict[str, Any], scores: bool = False) -> None:
+    """The human view of a Results body: the verdict sentence, then the leaderboard, then what intervals mean.
+    ``scores`` adds the rating and its interval (``--scores``); the default table leads with places."""
     body = res.get(res.get("type") or "ranking") or {}
     board = body.get("leaderboard") or []
     print(res.get("summary") or "")
@@ -110,17 +154,21 @@ def print_results(res: dict[str, Any]) -> None:
         return
     interval = body.get("interval") or "90%"
     print()
+    if len(board) == 2 and not scores:
+        print(_head_to_head(board))
+        _flagged(board)
+        return
     rows = []
     tied = any(e.get("ties") for e in board)
     for e in board:
         lo, hi = e.get("rank_lo", e["rank"]), e.get("rank_hi", e["rank"])
         record = "%d-%d" % (e.get("wins", 0), e.get("losses", 0)) + ("-%d" % e.get("ties", 0) if tied else "")
-        # an unbeaten (winless) item: nothing in its record limits the upper (lower) end of its range
-        low, high = ("*" if e.get("open_end") == side else "" for side in ("low", "high"))
-        rows.append([str(e["rank"]), str(lo) if lo == hi else "%d-%d" % (lo, hi), "%.0f" % e["rating"],
-                     "%.0f%s to %.0f%s" % (e["rating_lo"], low, e["rating_hi"], high), record, _item_label(e)])
-    text = table(rows, ["rank", "could be", "rating", interval + " interval", "won-lost-tied" if tied else "won-lost",
-                        "item"], right={0, 2})
+        row = [str(e["rank"]), str(lo) if lo == hi else "%d-%d" % (lo, hi)]
+        if scores:
+            row += ["%.0f" % max(0.0, float(e["rating"])), score_range(e)]
+        rows.append(row + [record, _item_label(e)])
+    header = ["rank", "could be"] + (["rating", interval + " interval"] if scores else [])
+    text = table(rows, header + ["won-lost-tied" if tied else "won-lost", "item"], right={0, 2} if scores else {0})
     groups = body.get("groups") or []
     if len(groups) > 1:  # the engine's display groups (settled / close calls / out, or groups that stand apart)
         lines = text.split("\n")
@@ -135,9 +183,10 @@ def print_results(res: dict[str, Any]) -> None:
     print()
     print("\"could be\" is the range of ranks each item holds with %s confidence. Items whose ranges overlap "
           "are not reliably different." % interval)
-    if any(e.get("open_end") for e in board):
-        print("* This item won (or lost) every comparison, so no verdict limits that end of its range: it rests on "
-              "how the other items spread.")
+    if scores and any(e.get("open_end") for e in board):
+        print("\"or more\" (\"or less\"): the item won (or lost) every comparison, so no verdict limits that end of "
+              "its rating.")
+    _flagged(board)
     diag = body.get("diagnostics") or {}
     reliability = diag.get("reliability") or {}
     if reliability.get("line"):  # the engine's graded judge checks, worded once for every surface

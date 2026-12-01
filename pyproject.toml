@@ -1,6 +1,6 @@
 [project]
 name = "supposing"
-version = "0.6.6"
+version = "0.7.0"
 description = "Open-source document ranking with LLM judges and confidence intervals."
 readme = "README.md"
 license = "Apache-2.0"

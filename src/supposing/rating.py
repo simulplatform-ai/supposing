@@ -160,7 +160,7 @@ def compute_results(items: list, comparisons: list, top_n: int | None = None, se
                     quick: bool = False) -> dict:
     """Leaderboard with ranges, plus diagnostics about how far the judge can be trusted.
 
-    items: dicts with id, and optionally title and n_words.
+    items: dicts with id, and optionally title, n_words and addresses_judge (copied to the row).
     comparisons: decided comparisons as dicts with id, round, pair_id, item_a, item_b, winner_item (or tie).
     quick: a smaller sample behind the ranges, for planning and live views where speed matters more than the
     last digit.
@@ -196,6 +196,7 @@ def compute_results(items: list, comparisons: list, top_n: int | None = None, se
             "item_id": item["id"],
             "title": item.get("title"),
             "n_words": item.get("n_words"),
+            "addresses_judge": item.get("addresses_judge"),
             "rating": round(float(ratings[i]), 1),
             "rank": int(ranks[i]),
             "wins": int(wins[i]),
@@ -240,7 +241,6 @@ def compute_results(items: list, comparisons: list, top_n: int | None = None, se
         "leaderboard": leaderboard,
         "diagnostics": diagnostics,
         "n_draws": n_draws,
-        "n_bootstrap": n_draws,  # the name this count had up to 0.4, kept for clients that read it
         "interval": "90%",
     }
 

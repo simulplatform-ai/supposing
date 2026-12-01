@@ -27,6 +27,8 @@ class MockProvider:
     """
 
     name = "mock"
+    retry_pause = 0.0  # its failures are simulated: no need to wait
+    reports_cost = True
 
     def __init__(self, model: str = "mock", seed: int = 0, sharpness: float = 8.0, position_bias: float = 0.0,
                  delay_s: float = 0.002, fail_rate: float = 0.0):
@@ -41,10 +43,16 @@ class MockProvider:
 
     async def complete(self, system: str, user: str) -> Completion:
         self.calls += 1
-        texts = re.findall(r"<text_[ab]>\n(.*?)\n</text_[ab]>", user, re.S)
-        if len(texts) != 2:
-            raise ProviderError("mock judge could not find two texts in the prompt", retryable=False)
-        rng = random.Random("%s|%s" % (self.seed, hashlib.sha256(user.encode()).hexdigest()))
+        from ..judge import read_prompt  # here, not at the top: judge imports the providers package
+
+        try:
+            blocks = read_prompt(user)
+            texts = [blocks["text_a"], blocks["text_b"]]
+        except (ValueError, KeyError):
+            raise ProviderError("mock judge could not find two texts in the prompt", fatal=True) from None
+        # The block code is new for every call; leave it out of the seed so a verdict depends only on the content.
+        same = user.replace(blocks["nonce"], "")
+        rng = random.Random("%s|%s" % (self.seed, hashlib.sha256(same.encode()).hexdigest()))
         await asyncio.sleep(self.delay_s)
         if self.fail_rate and self._fail_rng.random() < self.fail_rate:
             raise ProviderError("mock failure")

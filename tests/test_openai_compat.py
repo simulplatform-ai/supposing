@@ -129,9 +129,8 @@ async def test_an_unreachable_endpoint_fails_at_once_with_a_hint():
     await p.close()
 
 
-async def test_claude_cli_with_an_unknown_model_fails_at_once(tmp_path):
+async def test_claude_cli_with_an_unknown_model_fails_at_once(tmp_path, monkeypatch):
     import stat
-    import time
 
     from supposing.providers.claude_cli import ClaudeCLIProvider
 
@@ -141,10 +140,15 @@ async def test_claude_cli_with_an_unknown_model_fails_at_once(tmp_path):
                     'exit 1\n')
     fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
     p = ClaudeCLIProvider("haiku-nope", binary=str(fake))
-    started = time.monotonic()
+    waits = []
+
+    async def no_wait(s, *a, **k):  # a retry would pause first: count pauses instead of timing (flaky under load)
+        waits.append(s)
+
+    monkeypatch.setattr("supposing.providers.claude_cli.asyncio.sleep", no_wait)
     with pytest.raises(ProviderError) as exc:
         await p.complete("s", "u")
-    assert time.monotonic() - started < 2 and not exc.value.retryable and "haiku-nope" in str(exc.value)
+    assert waits == [] and exc.value.fatal and not exc.value.retryable and "haiku-nope" in str(exc.value)
 
 
 def test_rank_takes_the_same_judge_strings_as_the_cli(monkeypatch):
@@ -156,8 +160,10 @@ def test_rank_takes_the_same_judge_strings_as_the_cli(monkeypatch):
     with pytest.raises(RunError) as err:
         rank({"a": "x", "b": "y"}, "Better?", judge="mok")
     assert err.value.code == "invalid_judge" and "mock" in str(err.value)
-    with pytest.raises(ProviderError, match="OpenRouter"):  # a level resolves to OpenRouter, which needs a key
+    with pytest.raises(RunError) as err:  # a level resolves to OpenRouter, which needs a key
         rank({"a": "x", "b": "y"}, "Better?", judge="quick")
+    assert err.value.code == "provider_unavailable" and "OPENROUTER_API_KEY" in (err.value.hint or "")
+    assert isinstance(err.value.__cause__, ProviderError)
 
 
 def test_a_provider_judge_without_a_model_gets_its_own_default(monkeypatch):
@@ -166,9 +172,9 @@ def test_a_provider_judge_without_a_model_gets_its_own_default(monkeypatch):
     seen = []
     real = runner.make_provider
     monkeypatch.setattr(runner, "make_provider", lambda spec: seen.append(spec) or real({"provider": "mock"}))
-    runner.rank({"a": "x", "b": "y"}, "Q?", provider="claude_cli", rounds=1)
     runner.rank({"a": "x", "b": "y"}, "Q?", judge="claude_cli", rounds=1)
-    assert [s["model"] for s in seen] == [None, "haiku"]
+    runner.rank({"a": "x", "b": "y"}, "Q?", judge="claude_cli", model="sonnet", rounds=1)
+    assert [s["model"] for s in seen] == ["haiku", "sonnet"]
 
 
 def test_only_local_or_private_endpoints_count_as_down_at_once():

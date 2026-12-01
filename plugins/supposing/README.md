@@ -2,7 +2,7 @@
 
 Ranks documents with an LLM judge that compares them in pairs against your rubric, and gives each document a 90% range of places.
 
-- **MCP server** `supposing`: runs `uvx --python 3.12 'supposing[mcp]==0.6.6' mcp` on your machine: the engine version this plugin was released with, so an older engine in uv's cache is never started (needs [uv](https://docs.astral.sh/uv/)). The skills run the `supposing` command at the same version. Each plugin update moves both to the new engine. With no saved key it ranks locally, with `judge: "mock"` (free, made-up verdicts) or `judge: "claude_cli"` (your Claude subscription). After `supposing login` it ranks in the cloud.
+- **MCP server** `supposing`: runs `uvx --python 3.12 'supposing[mcp]==0.7.0' mcp` on your machine: the engine version this plugin was released with, so an older engine in uv's cache is never started (needs [uv](https://docs.astral.sh/uv/)). The skills run the `supposing` command at the same version. Each plugin update moves both to the new engine. With no saved key it ranks locally, with `judge: "mock"` (free, made-up verdicts) or `judge: "claude_cli"` (your Claude subscription). After `supposing login` it ranks in the cloud.
 - **Skill `rank-documents`**: rubric, cost estimate, run, and reading the ranges and judge checks.
 - **Skill `check-judge`**: back-test a judge and rubric on decisions you already made, against a longest-first rule.
 

@@ -9,6 +9,8 @@ from __future__ import annotations
 import difflib
 from typing import Any
 
+from ..errors import SupposingError
+
 LEVELS: dict[str, str] = {
     "economy": "mistralai/mistral-nemo",
     "quick": "anthropic/claude-haiku-5.5",
@@ -25,8 +27,10 @@ JUDGE_HELP = ("quick (the default), economy, balanced, thorough, or an OpenRoute
               "things) and claude_cli (your Claude subscription).")
 
 
-class JudgeError(ValueError):
+class JudgeError(SupposingError, ValueError):
     """A judge value no surface accepts. The message says which values work."""
+
+    code = "invalid_judge"
 
 
 def parse_judge(value: str | None, model: str | None = None, local: bool = False) -> dict[str, Any]:

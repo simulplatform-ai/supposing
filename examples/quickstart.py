@@ -3,7 +3,7 @@
     python examples/quickstart.py
 
 The mock judge is a fake: it prefers whichever text carries the higher hidden ``[[q=...]]`` score, with some
-noise, so you can see the machinery work. Swap ``provider="mock"`` for a real one (see the README) to rank
+noise, so you can see the machinery work. Swap ``judge="mock"`` for a real one (see the README) to rank
 by an actual model's judgment.
 """
 from __future__ import annotations
@@ -19,7 +19,7 @@ pitches = {
 }
 
 ranking = rank(pitches, "Which project would do the most good for the neighbourhood per dollar?",
-               provider="mock", rounds=6)
+               judge="mock", rounds=6)
 
 print(ranking.summary)
 print()

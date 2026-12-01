@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import argparse
 import sys
-from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -25,7 +24,7 @@ def cli_judge(args: argparse.Namespace, local: bool) -> dict[str, Any]:
         return parse_judge(args.judge, args.model, local=local)
     except JudgeError as exc:
         raise CliError(str(exc), code="invalid_judge", exit_code=USAGE,
-                       hint="Try --judge quick (the default), balanced or thorough; `supposing models` lists the rest."
+                       hint="Try --judge quick (the default), economy, balanced or thorough; `supposing models` lists the rest."
                        ) from exc
 
 
@@ -88,20 +87,15 @@ def ranking_options(args: argparse.Namespace) -> dict[str, Any]:
     out: dict[str, Any] = {"rounds": args.rounds, "both_orders": args.both_orders, "pairing": args.pairing,
                            "max_chars": args.max_chars, "seed": args.seed}
     if args.top_n:
-        out.update(goal="top_n", top_n=args.top_n)
-    return {k: v for k, v in out.items() if v is not None}
+        out.update(top_n=args.top_n)
+    out = {k: v for k, v in out.items() if v is not None}
+    if out.get("max_chars") == "none":  # --max-chars none: read every item in full
+        out["max_chars"] = None
+    return out
 
 
 COMPARISON_FIELDS = ("id", "round", "item_a", "item_b", "title_a", "title_b", "status", "winner_item", "tie",
                      "nudged", "reasoning", "error")
-
-
-def comparison_row(c: Any, titles: Mapping[str, str | None]) -> dict[str, Any]:
-    """A local judge call in the API's comparison shape: item_a was shown first."""
-    return {"id": c.id, "round": c.round, "item_a": c.item_a, "item_b": c.item_b,
-            "title_a": titles.get(c.item_a) or c.item_a, "title_b": titles.get(c.item_b) or c.item_b,
-            "status": c.status, "winner_item": c.winner_item, "tie": bool(getattr(c, "tie", False)),
-            "nudged": bool(getattr(c, "nudged", False)), "reasoning": c.reasoning, "error": c.error}
 
 
 def print_comparisons(rows: list[dict[str, Any]]) -> None:

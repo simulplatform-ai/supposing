@@ -75,7 +75,7 @@ def test_run_from_folder_end_to_end(api, docs, capsys, monkeypatch):
     assert code == 0, err
     doc = json.loads(out)
     assert set(doc) == {"run", "estimate", "results", "skipped"} and doc["skipped"] == []
-    assert doc["estimate"]["est_cost_usd"] == 0
+    assert doc["estimate"]["cost_usd"]["max"] == 0
     assert doc["run"]["status"] == "done" and doc["run"]["ranking"] == {"rubric": "Better?", "rounds": 2,
                                                                                  "both_orders": False}
     assert doc["results"]["summary"] and doc["results"]["ranking"]["leaderboard"][0]["source_id"] == "doc0.md"
@@ -110,7 +110,8 @@ def test_paid_run_needs_yes(api, docs, capsys, monkeypatch):
     def priced(req):
         resp = real(req)
         if req.url.path == "/v1/runs/estimate":
-            body = {**resp.json(), "est_cost_usd": 0.42, "est_cost_usd_min": 0.1, "billed": False}  # own key
+            body = {**resp.json(), "cost_usd": {"max": 0.42, "min": 0.1, "expected": None, "per_call": None},
+                    "billed": False, "held_usd": None}  # own key
             return type(resp)(200, json=body)
         return resp
     api.handle = priced
@@ -125,13 +126,13 @@ def test_paid_run_needs_yes(api, docs, capsys, monkeypatch):
 def test_dry_run_starts_nothing(api, docs, capsys, monkeypatch):
     monkeypatch.setenv("SUPPOSING_API_KEY", KEY)
     code, out, _ = run_cli(capsys, "run", str(docs), "--rubric", "Better?", "--dry-run", "--json")
-    assert code == 0 and json.loads(out)["estimate"]["max_calls"] == 12 and not api.runs
+    assert code == 0 and json.loads(out)["estimate"]["calls"]["max"] == 12 and not api.runs
 
 
 def test_both_orders_doubles_the_calls(api, docs, capsys, monkeypatch):
     flags = ["--rubric", "Better?", "--judge", "mock", "--rounds", "2", "--dry-run", "--json"]
-    once = json.loads(run_cli(capsys, "rank", str(docs), *flags)[1])["estimate"]["max_calls"]
-    twice = json.loads(run_cli(capsys, "rank", str(docs), *flags, "--both-orders")[1])["estimate"]["max_calls"]
+    once = json.loads(run_cli(capsys, "rank", str(docs), *flags)[1])["estimate"]["calls"]["max"]
+    twice = json.loads(run_cli(capsys, "rank", str(docs), *flags, "--both-orders")[1])["estimate"]["calls"]["max"]
     assert twice == 2 * once
     monkeypatch.setenv("SUPPOSING_API_KEY", KEY)
     for extra, sent in (([], False), (["--both-orders"], True)):  # always sent: the API's default never decides
@@ -167,11 +168,11 @@ def test_models_lists_levels_first(api, capsys, monkeypatch):
     code, out, _ = run_cli(capsys, "models", "--zdr")
     assert code == 0 and api.models_params["filter"] == "zdr"
     lines = out.splitlines()
-    assert [ln.split()[0] for ln in lines[1:5]] == ["quick", "balanced", "thorough", "openai/gpt-6-luna"]
-    assert "not on our key" in lines[4] and "Pass the first column as --judge (default quick)" in out
+    assert [ln.split()[0] for ln in lines[1:4]] == ["quick", "balanced", "thorough"]
+    assert "Pass the judge column as --judge (default quick)" in out
     code, out, _ = run_cli(capsys, "models", "--dataset", "ds1", "--top-n", "3", "--json")
-    assert code == 0 and json.loads(out)["default"] == "quick"
-    assert api.models_params == {"dataset_id": "ds1", "goal": "top_n", "top_n": "3", "limit": "50"}
+    assert code == 0 and [o["level"] for o in json.loads(out)["data"] if o["default"]] == ["quick"]
+    assert api.models_params == {"dataset_id": "ds1", "top_n": "3", "limit": "50"}
 
 
 def test_local_comparisons_with_reasons(docs, capsys, tmp_path):
@@ -213,18 +214,19 @@ def test_only_a_run_that_costs_money_asks_first(docs, capsys, monkeypatch):
                 "http://192.168.1.20:11434/v1"):
         code, out, err = run_cli(capsys, "rank", str(docs), "--rubric", "x", *local, "--base-url", url, "--json")
         assert code == 0, (url, out)
-        assert json.loads(out)["estimate"]["est_cost_usd"] == 0
+        assert json.loads(out)["estimate"]["cost_usd"]["max"] == 0
     code, _, err = run_cli(capsys, "rank", str(docs), "--rubric", "x", *local, "--base-url", "http://localhost:11434/v1")
     assert code == 0 and "no charge: a model on your own machine or network (localhost)" in err
-    for flags in (["--judge", "openai_compat", "--model", "gpt-6", "--base-url", "https://api.openai.com/v1"],
-                  ["--judge", "quick"]):
+    for flags, cap in ((["--judge", "openai_compat", "--model", "gpt-6", "--base-url", "https://api.openai.com/v1"],
+                        "--max-calls"), (["--judge", "quick"], "--max-cost")):
         code, out, _ = run_cli(capsys, "rank", str(docs), "--rubric", "x", *flags, "--json")
         err = json.loads(out)["error"]
-        assert code == 7 and err["code"] == "confirmation_required" and "--max-cost" in err["hint"], flags
+        # The hint offers only a cap that holds: an endpoint that reports no price is capped by calls.
+        assert code == 7 and err["code"] == "confirmation_required" and cap in err["hint"], flags
         assert "price, which supposing does not know" in err["message"] and "input" in err["message"]
     code, out, _ = run_cli(capsys, "rank", str(docs), "--rubric", "x", "--judge", "quick", "--dry-run", "--json")
     est = json.loads(out)["estimate"]
-    assert est["est_cost_usd"] is None and est["est_input_tokens"] > 0 and "OpenRouter" in est["cost_basis"]
+    assert est["cost_usd"]["max"] is None and est["tokens"]["input"] > 0 and "OpenRouter" in est["cost_basis"]
 
 
 def test_input_errors_say_what_was_found_and_left_out(capsys, tmp_path):
@@ -250,11 +252,6 @@ def test_duplicates_are_flagged(capsys, tmp_path):
         (d / name).write_text(text)
     code, _, err = run_cli(capsys, "rank", str(d), "--rubric", "x", "--judge", "mock", "--json")
     assert code == 0 and "Same text: a.md = b.md" in err
-
-
-def test_pricing_counts_bytes(api, capsys):
-    code, out, _ = run_cli(capsys, "pricing")
-    assert code == 0 and "24,000 bytes" in out and "3 bytes a character" in out
 
 
 def test_context_examples_and_system_reach_the_judge(docs, capsys, tmp_path, monkeypatch):
@@ -323,9 +320,9 @@ def test_max_calls_caps_an_unpriced_run(docs, capsys, tmp_path):
         (many / ("d%d.md" % i)).write_text("doc %d [[q=0.%d]]" % (i, i))
     code, out, err = run_cli(capsys, "rank", str(many), "--rubric", "x", "--judge", "mock", "--max-calls", "7", "--json")
     doc = json.loads(out)
-    assert code == 0 and doc["estimate"]["max_calls"] == 7
-    assert doc["run"]["progress"]["done"] + doc["run"]["progress"]["failed"] == 7
-    assert "Stopped by the call cap: 7 of 7 calls" in doc["run"]["note"]
+    assert code == 0 and doc["estimate"]["calls"]["max"] == 7
+    assert doc["run"]["calls"]["done"] + doc["run"]["calls"]["failed"] == 7
+    assert "Stopped by the call cap: 7 of 7 calls" in doc["run"]["status_message"] and doc["run"]["stopped_by"] == "call_cap"
     _, _, err = run_cli(capsys, "rank", str(many), "--rubric", "x", "--judge", "mock", "--max-calls", "7", "--dry-run")
     assert "7 judge calls (at most, --max-calls)" in err
 
@@ -457,7 +454,7 @@ def test_dry_run_prices_a_run_the_workspace_cannot_pay_for_yet(api, docs, capsys
     api.billing_enabled = False
     code, out, _ = run_cli(capsys, "run", str(docs), "--rubric", "x", "--dry-run", "--json")
     doc = json.loads(out)
-    assert code == 0 and doc["estimate"]["max_calls"] and doc["can_start"] is False
+    assert code == 0 and doc["estimate"]["calls"]["max"] and doc["can_start"] is False
     assert doc["blocked_by"]["code"] == "provider_unavailable"
     assert "OpenRouter key" in doc["blocked_by"]["hint"] and "mock" not in doc["blocked_by"]["hint"]
     code, _, err = run_cli(capsys, "run", str(docs), "--rubric", "x", "--dry-run")
@@ -518,6 +515,20 @@ def test_login_without_a_terminal_or_key_says_how(api, capsys):
     assert code == 3 and err["code"] == "no_api_key" and "--api-key" in err["hint"]
 
 
+@pytest.mark.parametrize("key", ["sp_xxxxxxx\u2026", "sp_abc def", "sk-or-v1-abc"])
+def test_a_key_that_cannot_be_whole_is_an_error_object_not_a_traceback(api, capsys, monkeypatch, tmp_path, key):
+    """A key copied with the page's ellipsis used to end in UnicodeEncodeError from httpx (sp-m1d.60)."""
+    for name in ("a", "b"):
+        (tmp_path / ("%s.md" % name)).write_text("# %s\ntext" % name)
+    monkeypatch.setenv("SUPPOSING_API_KEY", key)
+    code, out, _ = run_cli(capsys, "run", str(tmp_path), "--rubric", "Better?", "--judge", "quick", "--json")
+    err = json.loads(out)["error"]
+    assert code == 3 and err["code"] == "invalid_api_key" and "SUPPOSING_API_KEY" in err["message"]
+    assert "Paste the whole key" in err["hint"] and not api.requests
+    code, out, _ = run_cli(capsys, "login", "--api-key", key, "--json")
+    assert code == 3 and json.loads(out)["error"]["code"] == "invalid_api_key"
+
+
 def test_missing_rubric_file_says_what_to_do(tmp_path, capsys):
     code, out, _ = run_cli(capsys, "rank", str(tmp_path), "--rubric", "nope.md", "--json")
     msg = json.loads(out)["error"]["message"]
@@ -543,7 +554,8 @@ def test_billing_commands(api, capsys, monkeypatch):
     code, out, _ = run_cli(capsys, "billing", "topup", "ten", "--json")
     assert code == 2 and "whole US dollars" in json.loads(out)["error"]["message"]
     code, out, _ = run_cli(capsys, "billing", "portal")
-    assert code == 0 and out.strip() == "https://portal.test/p"
+    assert code == 0 and out.strip() == "https://app.test/billing"  # the web page: the portal needs a person
+    assert not [r for r in api.requests if r.url.path == "/v1/billing/portal"]
     code, out, _ = run_cli(capsys, "usage")
     assert code == 0 and "3 runs" in out and "Credit balance $2.00" in out
     code, out, _ = run_cli(capsys, "whoami")
@@ -552,32 +564,13 @@ def test_billing_commands(api, capsys, monkeypatch):
 
 def test_pricing_needs_no_key(api, capsys):
     code, out, _ = run_cli(capsys, "pricing")
-    assert code == 0 and "(provisional)" in out and "economy" in out and "Claude Haiku 5.5" in out
-    assert "24,000 bytes" in out
+    assert code == 0 and "mistralai/mistral-nemo *" in out and "Usage fee" not in out
     code, out, _ = run_cli(capsys, "pricing", "--json")
-    assert json.loads(out)["tiers"][0]["price_per_call_usd"] == 0.004
-
-
-def test_pricing_under_token_pricing_lists_model_prices_and_fees(api, capsys):
-    api.pricing = {"provisional": False, "unit_chars": 24000, "unit_bytes": 24000, "free_grant_usd": 0,
-                   "min_topup_usd": 3, "max_topup_usd": 1000, "tiers": [], "pricing": "tokens",
-                   "fees": {"usage_fee_pct": 0.06, "processing_pct": 0.03, "processing_usd": 0.3,
-                            "examples": [{"paid_usd": 3, "credit_usd": 2.62}, {"paid_usd": 10, "credit_usd": 9.42}]},
-                   "models": [{"id": "anthropic/claude-haiku-5.5", "name": "Claude Haiku 5.5", "level": "quick",
-                               "usd_per_mtok_input": 1.0, "usd_per_mtok_output": 5.0}],
-                   "example": {"model": "anthropic/claude-haiku-5.5", "items": 40, "rounds": 8, "calls": 160,
-                               "words_per_item": 500, "expected_usd": 0.95, "max_usd": 1.9}}
-    code, out, _ = run_cli(capsys, "pricing")
-    assert code == 0 and "anthropic/claude-haiku-5.5" in out and "$1.00" in out and "$5.00" in out
-    assert "Usage fee:  6% on top of the model's list price" in out
-    assert "a payment buys (paid - $0.30) / 1.03 of credit ($3.00 buys $2.62, $10.00 buys $9.42)" in out and "about $0.95, at most $1.90" in out
-    code, out, _ = run_cli(capsys, "pricing", "--json")
-    assert json.loads(out)["fees"]["usage_fee_pct"] == 0.06
+    assert json.loads(out)["models"][0]["usd_per_mtok_input"] == 0.0377
 
 
 def test_pricing_and_models_under_catalogue_pricing(api, capsys, monkeypatch):
-    api.pricing = {"provisional": False, "unit_chars": 24000, "unit_bytes": 24000, "free_grant_usd": 0,
-                   "min_topup_usd": 3, "max_topup_usd": 1000, "tiers": [], "pricing": "catalogue", "fees": None,
+    api.pricing = {"free_grant_usd": 0, "min_topup_usd": 3, "max_topup_usd": 1000, "pricing": "catalogue",
                    "models": [{"id": "mistralai/mistral-nemo", "name": "Mistral Nemo", "level": "economy",
                                "vendor": "Mistral", "open_weights": True, "default": True,
                                "usd_per_mtok_input": 0.0377, "usd_per_mtok_output": 0.039, "example_usd": 0.0102},
@@ -591,11 +584,10 @@ def test_pricing_and_models_under_catalogue_pricing(api, capsys, monkeypatch):
     assert "open weights" in out and "no usage fee from us" in out and "$1 buys $1 of credit" in out
     assert "about $0.07, at most $0.19" in out and "Usage fee" not in out
     option = {"id": "mistralai/mistral-nemo", "name": "Mistral Nemo", "level": "economy", "recommended": True,
-              "open_weights": True, "usd_per_mtok_input": 0.0377, "usd_per_mtok_output": 0.039,
-              "price_per_call_usd": 0.00005, "available": True}
+              "open_weights": True, "prices": {"usd_per_mtok_input": 0.0377, "usd_per_mtok_output": 0.039, "fixed": True},
+              "cost_usd": {"per_call": 0.00005, "expected": None, "max": None, "min": None}, "available": True}
     monkeypatch.setenv("SUPPOSING_API_KEY", KEY)
-    api.models_body = {"pricing": "catalogue", "levels": [option], "catalogue": [option], "data": [], "local": [],
-                       "default": "quick", "paid_by": "credit", "next_cursor": None}
+    api.models_body = {"data": [{**option, "kind": "catalogue", "default": False}], "next_cursor": None}
     code, out, _ = run_cli(capsys, "models")
     assert code == 0 and "economy" in out and "$0.0377 / $0.039" in out and "open weights" in out
     assert "own OpenRouter key" in out
@@ -605,7 +597,7 @@ def test_billed_estimate_shows_price_and_balance_after(api, docs, capsys, monkey
     monkeypatch.setenv("SUPPOSING_API_KEY", KEY)
     code, _, err = run_cli(capsys, "run", str(docs), "--rubric", "x", "--dry-run")
     assert code == 0, err
-    assert "$0.004 a call (economy tier)" in err and "balance $2.00, $1.95 after at most" in err
+    assert "at most $0.05 held from credit" in err and "balance $2.00, $1.95 after at most" in err
 
 
 def test_not_enough_credit_stops_before_spending(api, docs, capsys, monkeypatch):
@@ -618,6 +610,22 @@ def test_not_enough_credit_stops_before_spending(api, docs, capsys, monkeypatch)
     assert not api.runs
     code, _, stderr = run_cli(capsys, "run", str(docs), "--rubric", "x", "--yes")
     assert code == 8 and "short by $0.04" in stderr and "supposing billing topup 10" in stderr
+
+
+def test_dry_run_says_it_cannot_start_without_credit(api, docs, capsys, monkeypatch):
+    """can_start was true at zero credit and the real start then exited 8 (sp-m1d.75)."""
+    monkeypatch.setenv("SUPPOSING_API_KEY", KEY)
+    api.balance = 0.01
+    code, out, _ = run_cli(capsys, "run", str(docs), "--rubric", "x", "--dry-run", "--json")
+    doc = json.loads(out)
+    assert code == 0 and doc["can_start"] is False
+    assert doc["blocked_by"]["code"] == "insufficient_credit" and "short by $0.04" in doc["blocked_by"]["message"]
+    assert doc["blocked_by"]["topup_command"] == "supposing billing topup 10" and not api.runs
+    code, _, err = run_cli(capsys, "run", str(docs), "--rubric", "x", "--dry-run")
+    assert code == 0 and "Can't start yet" in err and "supposing billing topup 10" in err and "Start it" not in err
+    api.balance = 2.0
+    code, out, _ = run_cli(capsys, "run", str(docs), "--rubric", "x", "--dry-run", "--json")
+    assert json.loads(out)["can_start"] is True and json.loads(out)["blocked_by"] is None
 
 
 def test_api_402_is_shown_with_where_to_top_up(api, docs, capsys, monkeypatch):
@@ -768,3 +776,18 @@ def test_samples_and_rank_a_sample(capsys):
     assert code == 4 and json.loads(out)["error"]["code"] == "sample_not_found"
     code, out, _ = run_cli(capsys, "rank", "--judge", "mock", "--json")
     assert code == 2 and "--sample" in json.loads(out)["error"]["hint"]
+
+
+def test_run_max_chars_none_reads_every_document_in_full(api, docs, capsys, monkeypatch):
+    """`run --max-chars none` sent no limit, so the API cut at 60,000 anyway; it now asks for the longest document's
+    length (the estimate's full_max_chars), and the estimate line names it (sp-m1d.79)."""
+    monkeypatch.setenv("SUPPOSING_API_KEY", KEY)
+    api.long_items = {"max_chars": 60000, "count": 1, "longest_id": None, "longest_chars": 80003, "model_max_chars": None,
+                      "count_over_model": 0, "fits_model": True, "full_max_chars": 80003, "full_cost_usd": {"max": 0.0042, "expected": None,
+                                                                                    "min": None, "per_call": None}}
+    code, _, err = run_cli(capsys, "run", str(docs), "--rubric", "x", "--dry-run")
+    assert code == 0 and "1 of 3 items are longer than 60,000 characters" in err
+    assert "max_chars 80003 reads them in full (at most $0.0042)" in err and err.count("longer than") == 1
+    code, _, _ = run_cli(capsys, "run", str(docs), "--rubric", "x", "--max-chars", "none", "--dry-run", "--json")
+    sent = [json.loads(r.content) for r in api.requests if r.url.path == "/v1/runs/estimate"][-1]
+    assert code == 0 and sent["ranking"]["max_chars"] == 80003

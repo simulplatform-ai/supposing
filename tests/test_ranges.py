@@ -80,7 +80,8 @@ def test_equal_items_are_never_told_apart():
 
 
 def test_a_decisive_judge_gets_a_winner_and_groups():
-    items, comps, _ = rows_of(6, 3, seed=3, theta=[0, 0.2, 0.4, 6, 6.2, 12], pairing="round_robin")
+    items, comps, _ = rows_of(6, 3, seed=3, theta=[0, 0.2, 0.4, 6, 6.2, 12], pairing="round_robin",
+                             repeats=True)
     res = results(items, comps)
     sentence = summarize(res["leaderboard"], res["diagnostics"], caution=False)
     assert sentence.startswith("item 5 ranks first.") or sentence.startswith("i05 ranks first."), sentence
@@ -99,9 +100,37 @@ def test_an_unbeaten_item_is_marked_and_the_table_says_what_the_mark_means(capsy
     assert board["a"]["rating_hi"] - board["a"]["rating"] > board["a"]["rating"] - board["a"]["rating_lo"]
     output.print_results({"type": "ranking", "summary": "s", "ranking": out})
     text = capsys.readouterr().out
-    assert "%.0f*" % board["a"]["rating_hi"] in text and "won (or lost) every comparison" in text
+    assert "interval" not in text and "%.0f" % board["a"]["rating_hi"] not in text  # places by default (sp-m1d.56)
+    output.print_results({"type": "ranking", "summary": "s", "ranking": out}, scores=True)
+    text = capsys.readouterr().out
+    # An open end is worded, not printed as a number no verdict limits.
+    assert "%.0f or more" % board["a"]["rating_lo"] in text and "%.0f" % board["a"]["rating_hi"] not in text
+    assert "won (or lost) every comparison" in text
     lost_all = rating.compute_results(items, [verdict(x, "d", x, k) for k, x in enumerate("abcabc")])
-    assert {e["item_id"]: e["open_end"] for e in lost_all["leaderboard"]}["d"] == "low"
+    low = {e["item_id"]: e for e in lost_all["leaderboard"]}["d"]
+    assert low["open_end"] == "low"
+    assert output.score_range(low) == "%.0f or less" % low["rating_hi"]
+    assert output.score_range({"rating_lo": -372.4, "rating_hi": 1150.2, "open_end": None}) == "0 to 1150"
+
+
+def test_the_sample_table_has_no_negative_or_open_numbers(capsys):
+    """sp-m1d.56: the first table a user sees."""
+    import re
+
+    from supposing.cli import main
+    assert main(["rank", "--sample", "stories", "--judge", "mock", "--scores"]) == 0
+    table = capsys.readouterr().out
+    assert not re.search(r"(?<![\w-])-\d", table.split("rank  could be")[1].split("\n\n")[0])
+    assert "*" not in table
+
+
+def test_two_items_get_a_sentence(capsys, tmp_path):
+    from supposing.cli import main
+    (tmp_path / "a.md").write_text("one [[q=0.9]]")
+    (tmp_path / "b.md").write_text("two [[q=0.1]]")
+    assert main(["rank", str(tmp_path), "--rubric", "x", "--judge", "mock"]) == 0
+    out = capsys.readouterr().out
+    assert "a.md beat b.md in both orders." in out and "rank  could be" not in out
 
 
 def test_an_item_with_no_verdicts_could_be_anywhere():

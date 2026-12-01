@@ -21,7 +21,7 @@ COMMANDS = (
 OS = ("linux", "darwin", "windows", "other")
 JUDGES = ("openrouter", "anthropic", "openai", "ollama", "claude_cli", "mock", "other")
 # Known models as a short name; any other model string becomes "other" and is never sent.
-MODELS = ("quick", "balanced", "thorough", "haiku", "sonnet", "opus", "mock", "other")
+MODELS = ("economy", "quick", "balanced", "thorough", "haiku", "sonnet", "opus", "mock", "other")
 ITEMS = ("1-5", "6-20", "21-50", "51-200", "200+")
 DURATIONS = ("<1s", "1-10s", "10-60s", "1-10m", "10m+")
 OUTCOMES = ("ok", "usage", "auth", "not_found", "refused", "unavailable", "needs_confirmation", "needs_credit",

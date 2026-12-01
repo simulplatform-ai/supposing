@@ -7,11 +7,25 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
 DEFAULT_API_URL = "https://api.supposing.app"
 KEY_PREFIX = "sp_"
+KEY_PATTERN = re.compile(r"sp_[A-Za-z0-9_-]+")
+KEY_SOURCES = {"argument": "The API key passed in", "env": "SUPPOSING_API_KEY",
+               "file": "The API key saved by `supposing login`"}
+
+
+def key_problem(key: str) -> str | None:
+    """Why ``key`` can't be an API key (a copied fragment, a placeholder, a stray character); None when it can."""
+    if not key.startswith(KEY_PREFIX):
+        return "doesn't start with %s" % KEY_PREFIX
+    if not KEY_PATTERN.fullmatch(key):
+        return "has characters an API key never has" + (" (it ends in \u2026, so it was cut short)"
+                                                         if key.endswith("\u2026") else "")
+    return None
 
 
 def config_path() -> Path:

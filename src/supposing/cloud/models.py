@@ -7,6 +7,8 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Generic, TypeVar
 
+from ..present import _money, estimate_line
+
 T = TypeVar("T")
 
 FINISHED = ("done", "failed", "canceled")
@@ -46,10 +48,12 @@ class Me(_Model):
     org_name: str
     email: str | None
     via: str
+    scope: str | None = None  # an API key's access: "read" (GET only) or "run"
 
     @classmethod
     def parse(cls, d: dict[str, Any]) -> Me:
-        return cls(d, str(d.get("org_id")), d.get("org_name") or "", d.get("email"), d.get("via") or "")
+        return cls(d, str(d.get("org_id")), d.get("org_name") or "", d.get("email"), d.get("via") or "",
+                   d.get("scope"))
 
 
 @dataclass
@@ -82,83 +86,105 @@ class Dataset(_Model):
     name: str
     n_items: int
     created_at: datetime | None
-    items: list[ItemSummary] | None = None  # present on a single dataset, not in lists
     skipped: list[dict[str, Any]] = field(default_factory=list)  # what a push left out, as {path, reason}
     reused: bool = False  # push(reuse=True) found the same items already uploaded
     duplicates: list[dict[str, Any]] = field(default_factory=list)  # likely duplicates the server found
 
     @classmethod
     def parse(cls, d: dict[str, Any]) -> Dataset:
-        items = [ItemSummary.parse(i) for i in d["items"]] if isinstance(d.get("items"), list) else None
         return cls(d, str(d["id"]), d.get("name") or "", int(d.get("n_items") or 0), _dt(d.get("created_at")),
-                   items, list(d.get("skipped") or []), False, list(d.get("duplicates") or []))
+                   list(d.get("skipped") or []), False, list(d.get("duplicates") or []))
+
+
+@dataclass
+class Cost:
+    """Money for a run in US dollars, as the API names it everywhere: about ``expected``, at most ``max``."""
+    expected: float | None  # about what it costs; None when not known (an estimate on your own key)
+    max: float | None  # the most it can cost: on credit, what starting holds; None when the price is unknown
+    min: float | None  # about what it costs if it stops at the earliest point it can
+    per_call: float | None  # about what one comparison costs
+
+    @classmethod
+    def parse(cls, d: Any) -> Cost:
+        d = d if isinstance(d, dict) else {}
+        return cls(d.get("expected"), d.get("max"), d.get("min"), d.get("per_call"))
+
+
+@dataclass
+class Prices:
+    usd_per_mtok_input: float  # our price on credit, the list price on your own key
+    usd_per_mtok_output: float
+    fixed: bool  # on credit: the run is charged at these prices whatever happens to them meanwhile
+
+    @classmethod
+    def parse(cls, d: Any) -> Prices | None:
+        if not isinstance(d, dict):
+            return None
+        return cls(float(d["usd_per_mtok_input"]), float(d["usd_per_mtok_output"]), bool(d.get("fixed")))
+
+
+@dataclass
+class Blocker:
+    """Why starting the run would be refused now: the code, message and hint ``runs.create`` would raise."""
+    code: str
+    message: str
+    hint: str | None
+
+    @classmethod
+    def parse(cls, d: dict[str, Any]) -> Blocker:
+        return cls(str(d.get("code") or "error"), str(d.get("message") or ""), d.get("hint"))
 
 
 @dataclass
 class Estimate(_Model):
     type: str
     n_items: int
-    min_calls: int
-    max_calls: int
-    est_input_tokens: int
-    est_output_tokens: int
-    est_cost_usd: float | None  # upper bound; None when the model's price is unknown
-    est_cost_usd_min: float | None
-    est_seconds: float | None
+    calls_max: int  # calls.max: if every round runs
+    calls_min: int  # calls.min: if the run stops at the earliest point it can
+    cost_usd: Cost
+    seconds: float | None
     billed: bool = False  # paid from the workspace's credit (our model key); own-key, mock and claude_cli are not
-    price_tier: str | None = None
-    price_per_call_usd: float | None = None
-    pricing: str | None = None  # billed runs: tiers or tokens (the model's list price plus usage_fee_pct)
-    est_cost_usd_expected: float | None = None  # token pricing: about what it costs; est_cost_usd is the most
-    usage_fee_pct: float | None = None
+    held_usd: float | None = None  # billed runs: what starting holds from the credit (cost_usd.max)
+    balance_usd: float | None = None  # billed runs: the credit now
+    balance_after_usd: float | None = None  # billed runs: the credit once this run holds held_usd
+    prices: Prices | None = None
+    can_start: bool = True  # runs.create would start it now; else blockers says why
+    blockers: list[Blocker] = field(default_factory=list)
 
     @classmethod
     def parse(cls, d: dict[str, Any]) -> Estimate:
-        return cls(d, d.get("type") or "ranking", int(d.get("n_items") or 0), int(d.get("min_calls") or 0),
-                   int(d.get("max_calls") or 0), int(d.get("est_input_tokens") or 0),
-                   int(d.get("est_output_tokens") or 0), d.get("est_cost_usd"), d.get("est_cost_usd_min"),
-                   d.get("est_seconds"), bool(d.get("billed")), d.get("price_tier"), d.get("price_per_call_usd"),
-                   d.get("pricing"), d.get("est_cost_usd_expected"), d.get("usage_fee_pct"))
+        calls = d.get("calls") or {}
+        return cls(d, d.get("type") or "ranking", int(d.get("n_items") or 0), int(calls.get("max") or 0),
+                   int(calls.get("min") or 0), Cost.parse(d.get("cost_usd")), d.get("seconds"), bool(d.get("billed")),
+                   d.get("held_usd"), d.get("balance_usd"), d.get("balance_after_usd"), Prices.parse(d.get("prices")),
+                   bool(d.get("can_start", True)), [Blocker.parse(b) for b in d.get("blockers") or []])
 
     def describe(self) -> str:
-        """One line for a person: items, calls and money."""
-        calls = ("%d judge calls" % self.max_calls if self.min_calls in (0, self.max_calls)
-                 else "%d to %d judge calls" % (self.min_calls, self.max_calls))
-        hi, lo = self.est_cost_usd, self.est_cost_usd_min
-        if hi is None:
-            cost = "cost unknown for this model"
-        elif self.billed and self.price_per_call_usd is not None:
-            cost = "up to %s of credit at %s a call (%s tier)" % (
-                _money(hi), _money(self.price_per_call_usd, exact=True), self.price_tier or "?")
-        elif self.billed and self.pricing == "tokens":
-            cost = "about %s, at most %s of credit with retries (model price + %d%%)" % (
-                _money(self.est_cost_usd_expected if self.est_cost_usd_expected is not None else hi), _money(hi),
-                round((self.usage_fee_pct or 0) * 100))
-        elif hi == 0:
-            cost = "free"
-        elif lo is not None and _money(lo) != _money(hi):
-            cost = "%s to %s" % (_money(lo), _money(hi))
-        else:
-            cost = "up to %s" % _money(hi)
-        line = "%d items, %s, %s" % (self.n_items, calls, cost)
-        if self.est_seconds:
-            line += ", about %s" % _duration(self.est_seconds)
-        return line
+        """One line for a person: items, calls, about what it costs and the most it can, and time. The same line
+        the CLI and MCP print (supposing.present.estimate_line)."""
+        return estimate_line(self.raw)
+
+    def long_note(self) -> str | None:
+        """A sentence when documents are longer than the run reads (they would be cut), with the way to read them
+        in full; None when nothing is cut."""
+        ld = self.raw.get("long_items") or {}
+        n, limit = int(ld.get("count") or 0), int(ld.get("max_chars") or 0)
+        if not n and ld.get("fits_model", True):
+            return None
+        note = ("%d of %d documents are longer than %s characters and would be read only that far."
+                % (n, self.n_items, format(limit, ",")) if n else "")
+        full, more = ld.get("full_max_chars"), (ld.get("full_cost_usd") or {}).get("max")
+        if not ld.get("fits_model", True):
+            note += (" The longest pair is too long for this model at that limit: use --max-chars %s or a model "
+                     "with a larger context window." % ld.get("model_max_chars"))
+        elif full and full > limit:
+            extra = (" (up to %s)" % _money(more) if more else "")
+            note += " --max-chars %s reads them in full%s." % (full, extra)
+        if ld.get("count_over_model"):
+            note += " %d are too long for this model even then." % ld["count_over_model"]
+        return note.strip()
 
 
-def _money(usd: float, exact: bool = False) -> str:
-    if exact and usd < 0.1:
-        return "$%.3f" % usd if round(usd, 3) == usd else "$%.4f" % usd
-    return "$%.2f" % usd if usd >= 0.01 else "under $0.01"
-
-
-def _duration(seconds: float) -> str:
-    if seconds < 90:
-        n = max(1, round(seconds))
-        return "%d second%s" % (n, "" if n == 1 else "s")
-    if seconds < 5400:
-        return "%d minutes" % round(seconds / 60)
-    return "%.1f hours" % (seconds / 3600)
 
 
 @dataclass
@@ -201,40 +227,21 @@ class Billing(_Model):
 
 
 @dataclass
-class PriceTier(_Model):
-    name: str
-    price_per_call_usd: float
-    examples: list[str]
-
-    @classmethod
-    def parse(cls, d: dict[str, Any]) -> PriceTier:
-        return cls(d, d.get("name") or "", float(d.get("price_per_call_usd") or 0), list(d.get("examples") or []))
-
-
-@dataclass
 class Pricing(_Model):
-    """What billed runs cost on our model key: by tier (``pricing`` tiers), the model's list price plus a usage fee
-    (``pricing`` tokens: ``fees``, ``models``, ``example``), or each catalogue model at our own price per million tokens
-    read and written (``pricing`` catalogue: ``models`` with level, vendor, open_weights, default, example_usd).
-    ``provisional``: prices may still change."""
-    provisional: bool
-    unit_chars: int  # about this many characters of English text: both items, rubric and instructions together
+    """What billed runs cost on our model key: each catalogue model at our own price per million tokens read and written
+    (``models`` with level, vendor, open_weights, default, example_usd), and a worked example."""
     free_grant_usd: float
     min_topup_usd: int
     max_topup_usd: int
-    tiers: list[PriceTier]
-    unit_bytes: int = 0  # what a call is counted in: UTF-8 bytes of everything the judge reads
-    pricing: str = "tiers"
-    fees: dict[str, Any] | None = None  # usage_fee_pct, processing_pct, processing_usd, examples
+    pricing: str = "catalogue"
     models: list[dict[str, Any]] = field(default_factory=list)  # id, name, level, usd_per_mtok_input/output, ...
     example: dict[str, Any] | None = None  # model, items, rounds, calls, words_per_item, expected_usd, max_usd
 
     @classmethod
     def parse(cls, d: dict[str, Any]) -> Pricing:
-        return cls(d, bool(d.get("provisional")), int(d.get("unit_chars") or 0), float(d.get("free_grant_usd") or 0),
-                   int(d.get("min_topup_usd") or 0), int(d.get("max_topup_usd") or 0),
-                   [PriceTier.parse(t) for t in d.get("tiers") or []], int(d.get("unit_bytes") or 0),
-                   d.get("pricing") or "tiers", d.get("fees"), list(d.get("models") or []), d.get("example"))
+        return cls(d, float(d.get("free_grant_usd") or 0), int(d.get("min_topup_usd") or 0),
+                   int(d.get("max_topup_usd") or 0), d.get("pricing") or "catalogue", list(d.get("models") or []),
+                   d.get("example"))
 
 
 @dataclass
@@ -266,21 +273,19 @@ class Checkout(_Model):
 
 
 @dataclass
-class Progress(_Model):
+class Calls(_Model):
+    """A run's judge calls by state, as the API's ``calls``."""
     total: int
     done: int
     failed: int
-    in_flight: int
+    running: int
     pending: int
-    round: int
-    cost_usd: float
 
     @classmethod
-    def parse(cls, d: dict[str, Any] | None) -> Progress:
+    def parse(cls, d: dict[str, Any] | None) -> Calls:
         d = d or {}
-        n = {k: int(d.get(k) or 0) for k in ("total", "done", "failed", "in_flight", "pending", "round")}
-        return cls(d, n["total"], n["done"], n["failed"], n["in_flight"], n["pending"], n["round"],
-                   float(d.get("cost_usd") or 0))
+        n = {k: int(d.get(k) or 0) for k in ("total", "done", "failed", "running", "pending")}
+        return cls(d, n["total"], n["done"], n["failed"], n["running"], n["pending"])
 
 
 @dataclass
@@ -295,12 +300,15 @@ class Run(_Model):
     config: dict[str, Any]  # the run type's settings, sent under its type: for a ranking, rubric, rounds, ...
     max_cost_usd: float | None
     planned_calls: int
-    note: str | None
-    error: str | None
-    progress: Progress
+    calls: Calls
+    round: int
+    cost_usd: float  # what it has cost so far: credit charged on our key, the model's cost on your own key
     created_at: datetime | None
     started_at: datetime | None
     finished_at: datetime | None
+    stopped_by: str | None = None  # cost_cap | hold | price_unknown: why a done run stopped before its plan
+    error: RunFailure | None = None  # why a failed run failed: code (e.g. no_verdicts) and message
+    status_message: str | None = None  # the state in words (stopped early, paused); branch on the fields instead
 
     @property
     def finished(self) -> bool:
@@ -312,8 +320,21 @@ class Run(_Model):
         return cls(d, str(d["id"]), kind, d.get("name") or "", d.get("status") or "", str(d.get("dataset_id")),
                    d.get("dataset_name") or "", dict(d.get("judge") or {}), dict(d.get(kind) or {}),
                    d.get("max_cost_usd"), int(d.get("planned_calls") or 0),
-                   d.get("note"), d.get("error"), Progress.parse(d.get("progress")), _dt(d.get("created_at")),
-                   _dt(d.get("started_at")), _dt(d.get("finished_at")))
+                   Calls.parse(d.get("calls")), int(d.get("round") or 0), float(d.get("cost_usd") or 0),
+                   _dt(d.get("created_at")),
+                   _dt(d.get("started_at")), _dt(d.get("finished_at")), d.get("stopped_by"),
+                   RunFailure.parse(d["error"]) if isinstance(d.get("error"), dict) else None, d.get("status_message"))
+
+
+@dataclass
+class RunFailure:
+    """Why a failed run failed. ``code`` is stable (no_verdicts, judge_unreadable, provider_busy, ...)."""
+    code: str
+    message: str
+
+    @classmethod
+    def parse(cls, d: dict[str, Any]) -> RunFailure:
+        return cls(str(d.get("code") or "error"), str(d.get("message") or ""))
 
 
 @dataclass
@@ -352,7 +373,7 @@ class Results(_Model):
     leaderboard: list[LeaderboardEntry]
     diagnostics: dict[str, Any]
     interval: str | None
-    n_bootstrap: int | None
+    n_draws: int | None
 
     @classmethod
     def parse(cls, d: dict[str, Any]) -> Results:
@@ -360,19 +381,26 @@ class Results(_Model):
         body: dict[str, Any] = d.get(kind) or {}
         board = [LeaderboardEntry.parse(e) for e in body.get("leaderboard") or []]
         return cls(d, d.get("run_id"), kind, bool(d.get("final")), d.get("summary") or "", board,
-                   dict(body.get("diagnostics") or {}), body.get("interval"), body.get("n_bootstrap"))
+                   dict(body.get("diagnostics") or {}), body.get("interval"), body.get("n_draws"))
 
 
 @dataclass
 class RunEvent(_Model):
-    """One event from a run's live stream: ``progress`` whenever calls complete, then ``finished`` once."""
-    event: str
-    run: Run
+    """One event from a run's live stream, the same shape webhooks send: ``run.started``, ``run.progress`` whenever
+    calls complete, then one of ``run.done``, ``run.failed`` or ``run.canceled``. ``data`` is the run as lists show
+    it (its rubric cut to 300 characters; ``runs.get`` has the rest)."""
+    id: str
+    type: str
+    data: Run
     leaders: list[LeaderboardEntry]  # the current top 3; empty until a call is decided
+
+    @property
+    def finished(self) -> bool:
+        return self.type in ("run.done", "run.failed", "run.canceled")
 
     @classmethod
     def parse(cls, d: dict[str, Any]) -> RunEvent:
-        return cls(d, d.get("event") or "progress", Run.parse(d["run"]),
+        return cls(d, str(d.get("id") or ""), d.get("type") or "run.progress", Run.parse(d["data"]),
                    [LeaderboardEntry.parse(e) for e in d.get("leaders") or []])
 
 

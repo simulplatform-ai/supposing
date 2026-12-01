@@ -36,14 +36,15 @@ def make_provider(spec: dict[str, Any]) -> Provider:
         )
     if kind == "openai_compat":
         return OpenAICompatProvider(
-            model, api_key=spec.get("api_key"), base_url=spec["base_url"], temperature=spec.get("temperature")
+            model, api_key=spec.get("api_key"), base_url=spec["base_url"], temperature=spec.get("temperature"),
+            max_tokens=int(spec.get("max_tokens") or 2000),
         )
     if kind == "anthropic":
         return AnthropicProvider(model, api_key=spec.get("api_key") or os.environ.get("ANTHROPIC_API_KEY", ""),
-                                 temperature=spec.get("temperature"))
+                                 temperature=spec.get("temperature"), max_tokens=int(spec.get("max_tokens") or 2000))
     if kind == "claude_cli":
         return ClaudeCLIProvider(model or "haiku")
     if kind == "mock":
         return MockProvider(seed=int(spec.get("seed") or 0), position_bias=float(spec.get("position_bias") or 0.0),
                             delay_s=float(spec.get("delay_s", 0.002)), fail_rate=float(spec.get("fail_rate") or 0.0))
-    raise ProviderError("Unknown provider: %r. Use one of %s." % (kind, ", ".join(KINDS)), retryable=False)
+    raise ProviderError("Unknown provider: %r. Use one of %s." % (kind, ", ".join(KINDS)), fatal=True)

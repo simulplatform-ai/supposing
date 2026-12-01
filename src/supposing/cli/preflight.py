@@ -46,7 +46,7 @@ def check(provider: str, model: str, base_url: str | None = None) -> None:
         r = _get("%s/models/%s/endpoints" % (OPENROUTER, model))
         if r is not None and r.status_code == 404:
             raise _unavailable("OpenRouter has no model %s." % model,
-                               "Use a level (--judge quick, balanced or thorough) or an id from "
+                               "Use a level (--judge quick, economy, balanced or thorough) or an id from "
                                "https://openrouter.ai/models, e.g. --judge anthropic/claude-haiku-5.5.")
     elif provider == "openai_compat" and base_url:
         try:

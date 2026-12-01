@@ -4,6 +4,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from ..text import decode_text, html_to_text
+
 EXTENSIONS = (".md", ".txt", ".html", ".htm")
 
 
@@ -25,7 +27,14 @@ def read_folder(folder: str | Path) -> FolderItems:
         if p.suffix.lower() not in EXTENSIONS:
             out.skipped.append((rel, "not .md, .txt or .html"))
             continue
-        text = p.read_text(errors="replace").strip()
+        try:
+            text, _ = decode_text(p.read_bytes())
+        except OSError as exc:
+            out.skipped.append((rel, "can't read (%s)" % (exc.strerror or exc)))
+            continue
+        if p.suffix.lower() in (".html", ".htm"):
+            text, _ = html_to_text(text)  # the judge reads the page's text, not its markup
+        text = text.strip()
         if not text:
             out.skipped.append((rel, "empty"))
             continue

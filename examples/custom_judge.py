@@ -9,9 +9,8 @@ judge prompt asks for.
 from __future__ import annotations
 
 import json
-import re
 
-from supposing import Completion, rank
+from supposing import Completion, rank, read_prompt
 
 
 class ShorterIsBetter:
@@ -19,7 +18,8 @@ class ShorterIsBetter:
     model = "rule"
 
     async def complete(self, system: str, user: str) -> Completion:
-        a, b = re.findall(r"<text_[ab]>\n(.*?)\n</text_[ab]>", user, re.S)
+        blocks = read_prompt(user)  # the message's blocks by name: criteria, text_a, text_b, ...
+        a, b = blocks["text_a"], blocks["text_b"]
         winner = "A" if len(a) <= len(b) else "B"
         return Completion(text=json.dumps({"reasoning": "Text %s is shorter." % winner, "winner": winner}))
 
@@ -33,6 +33,6 @@ answers = {
     "long": "There are several options, but on balance a list is the best fit, because order matters and "
             "the collection is small.",
 }
-ranking = rank(answers, "Which answer is more concise?", provider=ShorterIsBetter(), rounds=3)
+ranking = rank(answers, "Which answer is more concise?", judge=ShorterIsBetter(), rounds=3)
 print([row["item_id"] for row in ranking.leaderboard])
 assert ranking.leaderboard[0]["item_id"] == "terse"

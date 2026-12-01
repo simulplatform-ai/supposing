@@ -5,7 +5,7 @@ import json
 import pytest
 
 from supposing import Completion, Item, RankConfig, SQLiteStore, rank, results, run_ranking
-from supposing.judge import NUDGE, judge_pair, parse_reply, run_fingerprint, verdict_from
+from supposing.judge import NUDGE, judge_pair, parse_reply, verdict_from
 from supposing.ranking import Comparison
 from supposing.report import judge_checks, summarize
 from supposing.runner import RunError
@@ -89,10 +89,17 @@ DOCS = {"a": "The meeting is at noon.", "b": "The meeting is at 12pm.", "c": "Me
 
 
 def nemo_like(n, user):
-    """mistral-nemo on near-identical items: declines half the time, and once more after the nudge."""
+    """mistral-nemo on near-identical items: declines half the time, and once more after the nudge. Keyed on the
+    pair's texts, not the whole prompt: the prompt carries a random code each call, and hash() is salted."""
+    import zlib
+
+    from supposing import read_prompt
+
+    blocks = read_prompt(user)
+    key = zlib.crc32((blocks.get("text_a", "") + "|" + blocks.get("text_b", "")).encode())
     if NUDGE in user:
-        return NEMO if hash(user) % 3 else '{"reasoning": "r", "winner": "B"}'
-    return NEMO if len(user) % 2 else '{"reasoning": "r", "winner": "A"}'
+        return NEMO if key % 3 else '{"reasoning": "r", "winner": "B"}'
+    return NEMO if key % 2 else '{"reasoning": "r", "winner": "A"}'
 
 
 def test_the_nemo_rehearsal_completes_with_ties_not_failures(tmp_path):
@@ -188,16 +195,14 @@ def test_the_summary_says_ties_not_add_rounds():
     assert "Add rounds" not in s
 
 
-def test_the_fingerprint_covers_the_nudge_and_names_the_old_release(tmp_path):
+def test_a_saved_run_from_another_judge_setup_is_refused(tmp_path):
     judge = Scripted(lambda n, user: '{"winner": "A"}')
-    fp = run_fingerprint("Q?", judge, False, 60000)
-    assert fp != run_fingerprint("Q?", judge, False, 60000, no_winner=None)
     store = SQLiteStore(tmp_path / "old.db")
     old = Comparison(id="r1-p1-a", round=1, pair_id=1, item_a="a", item_b="b", status="done", winner_item="a",
-                     fingerprint=run_fingerprint("Q?", judge, False, 60000, no_winner=None))
+                     fingerprint="0123456789abcdef")
     store.add("run", [old])
-    with pytest.raises(RunError, match="0.4.0") as err:
-        asyncio.run(run_ranking([Item("a", "x"), Item("b", "y")], "Q?", judge, RankConfig(rounds=1), store))
+    with pytest.raises(RunError) as err:
+        asyncio.run(run_ranking([Item("a", "x"), Item("b", "y")], "Q?", judge, RankConfig(rounds=1), store=store))
     assert err.value.code == "state_mismatch"
 
 

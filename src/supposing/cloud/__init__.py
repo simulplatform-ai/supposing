@@ -16,8 +16,11 @@ from .folder import read_folder
 from .judges import DEFAULT_JUDGE, JUDGE_HELP, LEVELS, JudgeError, api_judge, parse_judge
 from .models import (
     Billing,
+    Blocker,
+    Calls,
     Checkout,
     Comparison,
+    Cost,
     Dataset,
     Estimate,
     Item,
@@ -26,18 +29,18 @@ from .models import (
     LedgerEntry,
     Me,
     Page,
-    PriceTier,
+    Prices,
     Pricing,
-    Progress,
     Results,
     Run,
     RunEvent,
+    RunFailure,
 )
 from .records import RecordsError, read_records
 
 __all__ = [
     "DEFAULT_API_URL", "DEFAULT_JUDGE", "JUDGE_HELP", "LEVELS", "JudgeError", "api_judge", "parse_judge",
-    "AsyncClient", "Billing", "Checkout", "LedgerEntry", "PriceTier", "Pricing", "Client", "CloudError", "Comparison", "Dataset", "Estimate", "Item",
-    "ItemSummary", "LeaderboardEntry", "Me", "Page", "Progress", "Results", "Run", "RunEvent", "config_path", "read_config",
+    "AsyncClient", "Billing", "Blocker", "Calls", "Checkout", "Cost", "Prices", "LedgerEntry", "Pricing", "Client", "CloudError", "Comparison", "Dataset", "Estimate", "Item",
+    "ItemSummary", "LeaderboardEntry", "Me", "Page", "Results", "Run", "RunEvent", "RunFailure", "config_path", "read_config",
     "RecordsError", "read_folder", "read_records", "remove_config", "resolve", "run_body", "write_config",
 ]

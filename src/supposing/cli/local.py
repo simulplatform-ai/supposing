@@ -6,14 +6,15 @@ import asyncio
 import contextlib
 import ipaddress
 import sqlite3
+import warnings
 from pathlib import Path
 from urllib.parse import urlparse
 
 from ..cloud.folder import read_folder
 from ..cloud.records import RecordsError, is_table, read_records
 from ..providers import ProviderError, make_provider
-from ..ranking import ConfigError, Item, RankConfig, fewest_calls, planned_calls
-from ..runner import RunError, run_ranking
+from ..ranking import ConfigError, Item, RankConfig, fewest_calls, long_items, planned_calls
+from ..runner import RunError, comparison_dict, run_ranking
 from ..samples import items as sample_items
 from ..samples import list_samples
 from ..samples import load as load_sample
@@ -22,7 +23,6 @@ from . import preflight, telemetry
 from .output import NOT_FOUND, OK, RUN_FAILED, USAGE, CliError, ProgressLine, emit_json, info, print_results
 from .shared import (
     cli_judge,
-    comparison_row,
     confirm,
     judge_inputs,
     judge_label,
@@ -161,6 +161,11 @@ def cost_basis(provider: str, base_url: str | None) -> tuple[bool, str]:
     return False, "billed by %s at the model's price, which supposing does not know" % who
 
 
+def reports_cost(provider: str, base_url: str | None) -> bool:
+    """Whether a judge's replies carry their price, so a spend cap can hold: OpenRouter (and the free mock) only."""
+    return provider in ("openrouter", "mock") or (provider == "openai_compat" and "openrouter.ai" in (base_url or ""))
+
+
 def rank(args: argparse.Namespace) -> int:
     items, skipped_rows = read_items(args)
     if len(items) < 2:
@@ -170,6 +175,11 @@ def rank(args: argparse.Namespace) -> int:
     judge = cli_judge(args, local=True)
     provider_kind, model = judge["provider"], judge["model"]
     options = ranking_options(args)
+    if args.max_cost is not None and not reports_cost(provider_kind, args.base_url):
+        raise CliError("--max-cost can't be enforced with --judge %s: it does not report what each call costs."
+                       % provider_kind, code="cap_not_enforceable", exit_code=USAGE,
+                       hint="Cap the run by calls instead: --max-calls N (the estimate says how many calls the run "
+                       "makes; see it with --dry-run).")
     try:
         cfg = RankConfig(**options, max_cost_usd=args.max_cost, max_calls=args.max_calls)
     except ConfigError as exc:
@@ -183,9 +193,11 @@ def rank(args: argparse.Namespace) -> int:
         told += len(extra["prompt"].system)
     tokens_in = hi * (per_call_tokens(items, rubric_text(args.rubric), cfg.max_chars) + told // 4)
     free, basis = cost_basis(provider_kind, args.base_url)
-    estimate = {"type": "ranking", "n_items": len(items), "min_calls": lo, "max_calls": hi,
-                "est_input_tokens": tokens_in, "est_output_tokens": hi * OUTPUT_TOKENS_PER_CALL,
-                "est_cost_usd": 0.0 if free else None, "cost_basis": basis, "judge": judge}
+    zero = 0.0 if free else None
+    estimate = {"type": "ranking", "n_items": len(items), "calls": {"max": hi, "min": lo},
+                "tokens": {"input": tokens_in, "output": hi * OUTPUT_TOKENS_PER_CALL},
+                "cost_usd": {"expected": zero, "max": zero, "min": zero, "per_call": zero},
+                "cost_basis": basis, "judge": judge}
     calls = "%d judge calls" % hi if lo == hi else "%d to %d judge calls" % (lo, hi)
     if cfg.max_calls is not None and hi == cfg.max_calls:
         calls += " (at most, --max-calls)"
@@ -196,6 +208,15 @@ def rank(args: argparse.Namespace) -> int:
             basis, f"{tokens_in:,}", f"{hi * OUTPUT_TOKENS_PER_CALL:,}",
             ", at most $%.2f (--max-cost)" % args.max_cost if args.max_cost else "")
     line = "%d items, %s with %s, %s" % (len(items), calls, judge_label(judge), cost)
+    long = long_items(items, cfg.max_chars)
+    if long:
+        full = hi * (per_call_tokens(items, rubric_text(args.rubric), None) + told // 4)
+        estimate["long_items"] = {"count": len(long), "max_chars": cfg.max_chars, "longest_id": long[0].id,
+                                  "longest_chars": len(long[0].text), "full_input_tokens": full}
+        line += (". %d of %d items are longer than %s characters and will be read only up to there (longest: %s, "
+                 "%s); reading every item in full takes about %s input tokens instead of %s: --max-chars none"
+                 % (len(long), len(items), f"{cfg.max_chars:,}", long[0].title or long[0].id, f"{len(long[0].text):,}",
+                    f"{full:,}", f"{tokens_in:,}"))
     if skipped_rows and not args.json:
         info("Skipped %d: %s" % (len(skipped_rows), ", ".join(s["path"] for s in skipped_rows[:5])
                                  + (" ..." if len(skipped_rows) > 5 else "")))
@@ -206,9 +227,16 @@ def rank(args: argparse.Namespace) -> int:
         else:
             info("Estimate: %s" % line)
         return OK
+    run_id = str(args.folder.resolve()) if args.folder else "sample:%s" % args.sample
+    store = open_state(args.state, run_id) if args.state else None
     spec = {"provider": provider_kind, "model": model}
     if args.base_url:
         spec["base_url"] = args.base_url
+    if getattr(args, "max_tokens", None):
+        if provider_kind not in ("openrouter", "openai_compat", "anthropic"):
+            raise CliError("--max-tokens is for openrouter, openai_compat and anthropic judges.", code="usage",
+                           exit_code=USAGE)
+        spec["max_tokens"] = args.max_tokens
     try:  # before asking to spend: a run that can't start shouldn't ask for --yes
         provider = make_provider(spec)
     except (ProviderError, KeyError) as exc:
@@ -216,15 +244,15 @@ def rank(args: argparse.Namespace) -> int:
                        hint=PROVIDER_HINTS.get(provider_kind, "Use --judge mock to try it free.")) from exc
     if provider_kind != "mock":
         preflight.check(provider_kind, model, args.base_url)
-    confirm(args, line, free, "Add --max-cost to cap the spend, or --dry-run to see the estimate first.")
+    confirm(args, line, free, "Add --%s to cap the spend, or --dry-run to see the estimate first."
+            % ("max-cost USD" if reports_cost(provider_kind, args.base_url) else "max-calls N"))
     args.interrupt_hint = ("Run the same command again to continue from %s." % args.state if args.state else
                            "Nothing was kept. Add --state run.db to make a run you can continue.")
-    store = SQLiteStore(args.state) if args.state else None
     bar = ProgressLine()
 
     async def go():
         try:
-            return await run_ranking(items, args.rubric, provider, cfg, store, run_id=str(args.folder.resolve()) if args.folder else "sample:%s" % args.sample,
+            return await run_ranking(items, args.rubric, provider, cfg, store=store, run_id=run_id,
                                      concurrency=args.concurrency,
                                      on_progress=lambda done, total: bar.update("%d/%d judged" % (done, total)),
                                      **extra)
@@ -232,27 +260,31 @@ def rank(args: argparse.Namespace) -> int:
             await provider.close()
 
     try:
-        ranking = asyncio.run(go())
+        with warnings.catch_warnings():  # the output says which items were cut; no Python warning on top
+            warnings.simplefilter("ignore", UserWarning)
+            ranking = asyncio.run(go())
     except RunError as exc:
         bar.end()
-        raise CliError(str(exc), code=exc.code, exit_code=USAGE if exc.code == "state_mismatch" else RUN_FAILED,
+        raise CliError(str(exc), code=exc.code, exit_code=USAGE if exc.code in ("state_mismatch", "invalid_rubric", "invalid_setting", "cap_not_enforceable") else RUN_FAILED,
                        hint=exc.hint or ("Rerun with the same --state to continue where it stopped." if args.state
                                          else None)) from exc
     bar.end()
     titles = {it.id: it.title for it in items}
-    board = [{**e, "title": titles.get(e["item_id"], e["item_id"])} for e in ranking.leaderboard]
-    body = {"leaderboard": board, "diagnostics": ranking.diagnostics, "interval": ranking.interval,
-            "n_draws": ranking.n_draws, "n_bootstrap": ranking.n_bootstrap, "groups": ranking.groups}
-    results = {"run_id": None, "type": "ranking", "final": True, "summary": ranking.summary, "ranking": body}
-    run = {"id": None, "type": "ranking", "status": "done", "judge": judge,
-           "ranking": {"rubric": rubric_text(args.rubric), **options}, "note": ranking.note,
-           "progress": {"done": sum(c.status == "done" for c in ranking.comparisons),
-                        "failed": sum(c.status == "failed" for c in ranking.comparisons), "cost_usd": ranking.cost_usd}}
-    rows = [comparison_row(c, titles) for c in ranking.comparisons] if args.with_comparisons else None
+    doc = ranking.to_dict(comparisons=args.with_comparisons)  # the one serializer, shared with the library
+    run, results = doc["run"], doc["results"]
+    run["judge"] = judge  # the CLI's own judge spec: provider, model and level
+    body = results["ranking"]
+    body["leaderboard"] = [{**e, "title": titles.get(e["item_id"]) or e["item_id"]} for e in body["leaderboard"]]
+    rows = doc.get("comparisons")
     if args.json:
         emit_json(result_document(run, estimate, results, skipped, rows))
         return OK
-    print_results(results)
+    print_results(results, scores=getattr(args, "scores", False))
+    if ranking.failed:
+        last = next(c for c in reversed(ranking.comparisons) if c.status == "failed")
+        print("%d of %d comparisons failed and are left out (last error, %s vs %s: %s)" % (
+            ranking.failed, sum(c.status in ("done", "failed") for c in ranking.comparisons),
+            titles.get(last.item_a, last.item_a), titles.get(last.item_b, last.item_b), last.error))
     if ranking.note:
         print(ranking.note)
     if rows is not None:
@@ -263,6 +295,18 @@ def rank(args: argparse.Namespace) -> int:
     else:
         print("Every verdict and its reasoning: add --with-comparisons")
     return OK
+
+
+def open_state(path: Path, run_id: str) -> SQLiteStore:
+    """The --state file as a store, or a usage error naming it when it is not one."""
+    try:
+        store = SQLiteStore(path)
+        store.load(run_id)
+    except (sqlite3.DatabaseError, OSError) as exc:
+        raise CliError("%s is not a supposing state file (%s)." % (path, exc), code="invalid_state_file",
+                       exit_code=USAGE, hint="Pass a new file name to start a run there, or the file an earlier "
+                       "`supposing rank --state` wrote.") from exc
+    return store
 
 
 def _state_runs(path: Path) -> list[str]:
@@ -297,7 +341,7 @@ def local_comparisons(args: argparse.Namespace) -> int:
         comps = store.load(run_id)
     finally:
         store.close()
-    rows = [comparison_row(c, titles) for c in comps
+    rows = [comparison_dict(c, titles) for c in comps
             if (not args.item_id or args.item_id in (c.item_a, c.item_b)) and (not args.status or c.status == args.status)]
     rows = rows[:args.limit] if args.limit else rows
     if args.json:

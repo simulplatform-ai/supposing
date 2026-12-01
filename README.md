@@ -21,25 +21,24 @@ uvx supposing rank --sample stories --judge claude_cli --model haiku --rounds 6
 ```
 Salt ranks first, but the best could be any of the first 6. Treat with care: ratings follow length closely, which may mean the judge rewards longer texts (length vs rating +0.62). Read some comparisons before relying on this ranking.
 
-rank  could be  rating  90% interval    won-lost  item
-   1  1-3         2071  1785 to 4498*   6-0       Salt
-   2  1-6         1752  1559 to 2369    4-2       An Inheritance of Clocks
-   3  1-7         1739  1502 to 2287    5-1       The Lighthouse Keeper's Ledger
-   4  1-7         1700  1465 to 2286    4-2       The Census Taker
-   5  2-8         1681  1436 to 2196    4-2       Quarterly Review
-   6  2-8         1616  1351 to 2134    4-2       The Translator
-   7  3-10        1481  1141 to 1838    3-3       My Cat
-   8  5-11        1407  968 to 1733     2-4       Notes Toward a Second Moon
-   9  7-11        1294  705 to 1556     2-4       The Battle of Zorgon Prime
-  10  7-12        1227  66 to 1489      1-5       Rain
-  11  8-12        1148  63 to 1380      1-5       The Most Beautiful Sunset
-  12  10-12        884  -1353* to 1166  0-6       The Meeting That Could Have Been An Email
+rank  could be  won-lost  item
+   1  1-3       6-0       Salt
+   2  1-6       4-2       An Inheritance of Clocks
+   3  1-7       5-1       The Lighthouse Keeper's Ledger
+   4  1-7       4-2       The Census Taker
+   5  2-8       4-2       Quarterly Review
+   6  2-8       4-2       The Translator
+   7  3-10      3-3       My Cat
+   8  5-11      2-4       Notes Toward a Second Moon
+   9  7-11      2-4       The Battle of Zorgon Prime
+  10  7-12      1-5       Rain
+  11  8-12      1-5       The Most Beautiful Sunset
+  12  10-12     0-6       The Meeting That Could Have Been An Email
 
 "could be" is the range of ranks each item holds with 90% confidence. Items whose ranges overlap are not reliably different.
-* This item won (or lost) every comparison, so no verdict limits that end of its range: it rests on how the other items spread.
 ```
 
-Twelve built-in stories. **could be** is the range of places each story holds with 90% confidence; where two ranges overlap, the judge has not told those stories apart. The warning on the first line is the engine's own judge check: here it suspects the judge of rewarding length.
+Twelve built-in stories. **could be** is the range of places each story holds with 90% confidence (`--scores` adds each rating and its interval); where two ranges overlap, the judge has not told those stories apart. The warning on the first line is the engine's own judge check: here it suspects the judge of rewarding length.
 
 Rank your own: `uvx supposing rank ./folder --rubric "..."` on a folder of `.md`, `.txt` or `.html` files, or a JSONL or CSV file. The default judge runs on OpenRouter (`OPENROUTER_API_KEY`); `--judge claude_cli` uses your Claude subscription, and `--judge mock` is free and fake, for trying things. `--dry-run` shows the calls first. To keep the command, `uv tool install supposing`; from Python code, `uv add supposing` (below). To upgrade: `uvx supposing@latest`, `uv tool upgrade supposing` or `uv add -U supposing`.
 
@@ -51,7 +50,7 @@ Rank your own: `uvx supposing rank ./folder --rubric "..."` on a folder of `.md`
 
 ## Try it in a minute, with no API key
 
-The `mock` provider is a free, deterministic fake judge. It prefers whichever text carries the higher hidden `[[q=...]]` score, with some noise, so you can see the whole thing work before spending anything. In a project, `uv add supposing`, then:
+The `mock` judge is free and deterministic: a fake that prefers whichever text carries the higher hidden `[[q=...]]` score, with some noise, so you can see the whole thing work before spending anything. In a project, `uv add supposing`, then:
 
 ```python
 from supposing import rank
@@ -59,11 +58,13 @@ from supposing import rank
 ranking = rank(
     {"a.md": "First draft. [[q=0.2]]", "b.md": "Second draft. [[q=0.9]]", "c.md": "Third draft. [[q=0.5]]"},
     "Which draft makes the strongest case for funding?",
-    provider="mock",
+    judge="mock",
 )
 for row in ranking.leaderboard:
     print(row["rank"], row["item_id"], row["rating"], row["rank_lo"], row["rank_hi"])
 ```
+
+It works in notebooks too; in async code, `await arank(...)` with the same arguments.
 
 Or from the command line, on a folder with one document per `.md`, `.txt` or `.html` file:
 
@@ -74,15 +75,15 @@ supposing rank ./proposals --rubric "Which proposal makes the strongest case for
 ```
 p2.md ranks first, but the best could be any of the first 3.
 
-rank  could be  rating  90% interval   won-lost  item
-   1  1-2         1776  1559 to 2498   6-2       p2.md
-   2  1-3         1724  1524 to 2396   5-3       p3.md
-   3  2-3         1462  1173 to 1723   5-3       p4.md
-   4  3-4         1037  -316* to 1414  0-8       p1.md
+rank  could be  won-lost  item
+   1  1-2       5-1       p2.md
+   2  1-2       5-1       p4.md
+   3  2-4       2-4       p3.md
+   4  3-4       0-6       p1.md
 
 "could be" is the range of ranks each item holds with 90% confidence. Items whose ranges overlap are not reliably different.
-* This item won (or lost) every comparison, so no verdict limits that end of its range: it rests on how the other items spread.
-Judge: Mostly consistent, with 1 caution: split-half reliability 0.63.
+Judge: Mostly consistent, with 1 caution: same winner in both orders 83%.
+Every pair has been judged in both orders, so the run ended after 6 of 8 rounds: more rounds would ask the judge questions it has already answered.
 ```
 
 The mock judge is noisy on purpose, and the judge checks on the last line say so, as they would for a real judge that inconsistent.
@@ -120,7 +121,7 @@ In Claude, ChatGPT and other apps, add the hosted server as a custom connector: 
 ranking = rank(docs, rubric, model="anthropic/claude-haiku-5.5")   # OpenRouter
 ```
 
-Know the cost before you start. A run makes at most `planned_calls(n_items, RankConfig(...))` judge calls: by default 8 rounds × (n ÷ 2) pairs, so 4 calls per document (8 with `both_orders=True`). `supposing rank ... --dry-run` prints the estimate and stops, and `max_cost_usd` (`--max-cost`) is a hard cap: no call starts that could take recorded spend past it (each call is assumed to cost as much as the dearest so far), and the run's note says when the cap ended it. Providers that don't report prices, such as `claude_cli`, can't be capped.
+Know the cost before you start. A run makes at most `planned_calls(n_items, RankConfig(...))` judge calls: by default 8 rounds × (n ÷ 2) pairs, so 4 calls per document (8 with `both_orders=True`), and never more than n × (n − 1): a pair is asked at most once in each order, so 2 documents make 2 calls and 4 make 12 (`repeats=True` asks again anyway). `supposing rank ... --dry-run` prints the estimate and stops, and `max_cost_usd` (`--max-cost`) is a hard cap: no call starts that could take recorded spend past it (each call is assumed to cost as much as the dearest so far), and the run's note says when the cap ended it. Only judges whose replies carry a price can be capped this way (OpenRouter, and the free `mock`): with `claude_cli`, `anthropic` or another `openai_compat` endpoint a cap is refused (`RunError` code `cap_not_enforceable`, CLI exit 2) rather than ignored; cap those by calls with `max_calls` (`--max-calls`).
 
 ## Rubrics
 
@@ -171,7 +172,7 @@ def my_judge(a, b, rubric):
 ranking = rank(docs, "Which ad is stronger?", judge=my_judge)
 ```
 
-Whatever you customise, the library chooses which document is shown first, reads the verdict (an unreadable reply is retried once, then counted as failed, never guessed), runs the judge checks, and records a fingerprint of the rubric, context, examples, prompt and judge, so a saved run is never resumed under different instructions. A template without `{rules}` is refused unless you pass `rules=False`. `load_examples("past.jsonl")` reads examples (`{"a", "b", "winner", "why"}` per line) and `JudgePrompt.load("judge.md")` reads a template. A `Provider` may define `complete` as a plain or an `async` function.
+Whatever you customise, the library chooses which document is shown first, reads the verdict (an unreadable reply is asked once more, then counted as failed, never guessed), runs the judge checks, and records a fingerprint of the rubric, context, examples, prompt and judge, so a saved run is never resumed under different instructions. A template without `{rules}` is refused unless you pass `rules=False`. `load_examples("past.jsonl")` reads examples (`{"a", "b", "winner", "why"}` per line) and `JudgePrompt.load("judge.md")` reads a template. A `Provider` may define `complete` as a plain or an `async` function. Every call wraps the rubric and each document in tags carrying a random code made for that call, defuses tags inside a document that imitate the prompt's, and repeats the criteria after the texts, so a document cannot rewrite what the judge is asked; leaderboard rows carry `addresses_judge`, a no-model hint that an item seems to speak to the judge. This reduces steering by documents; it does not rule it out ([details](https://app.supposing.app/docs/guides/customising-the-judge/#documents-that-address-the-judge)).
 
 ## Reading the result
 
@@ -210,7 +211,7 @@ docs = {name: "Application %s. [[q=%.2f]]" % (name, q) for name, q in quality.it
 outcomes = {name: int(q + rng.gauss(0, 0.2) > 0.5) for name, q in quality.items()}   # 1 = funded
 ranking = rank(docs, "Which application makes the stronger case for funding?", judge="mock")
 print(backtest(ranking.leaderboard, outcomes)["line"])
-# Against 30 past decisions, the ranking puts the better outcome above the worse 98% of the time (90% interval 94-100%; chance is 50%). Of the 10 best, 9 are in its top 10 (chance: 3.3).
+# Against 30 past decisions, the ranking puts the better outcome above the worse 98% of the time (90% interval 96-100%; chance is 50%). Of the 10 best, 9 are in its top 10 (chance: 3.3).
 ```
 
 The line gives how often the ranking puts the better outcome above the worse, with a 90% interval over items, against 50% for chance. Here the `mock` judge reads the hidden quality that also drove the made-up decisions, so it scores high; use your real judge, rubric and documents. The interval is given only when at least 8 decisions differ from the most common outcome (for funded and not funded, at least 8 of the smaller group); with fewer, the line says there are too few. In simulation, intervals given under that rule contained the true agreement in 84-93% of samples; at 4 to 10 decisions without it, in 35-80% (`pytest -m stats tests/test_backtest.py`). Back-test a simple rule, such as longest first, on the same decisions too, and believe the judge where it clearly beats the rule. [The guide](https://app.supposing.app/docs/guides/check-against-past-decisions/) has the steps.
@@ -237,8 +238,8 @@ How often it chooses, from `tests/test_backtest.py` (`pytest -m stats`), with a 
 - **Random first position.** Each pair is judged once, with a random document shown first, so the judge's tendency to favour one position cancels out across the ranking. `both_orders=True` judges every pair twice, once in each order: twice the calls, and an extra check of how often the judge changes its mind.
 - **Bradley-Terry ratings** fitted to all verdicts at once, so the result does not depend on the order the calls finished in. A weak prior (half a win and half a loss against an average opponent) keeps an unbeaten document's rating finite.
 - **Ranges** come from a sample of the rankings that fit the verdicts (2,000 draws from the Bradley-Terry posterior, with the spread of the items learnt from the run). A 90% range says where this judge would place the document with unlimited calls; it describes the judge's consistency, not whether the judge is right. A verdict that repeats the judge's earlier answer on the same pair counts for less than a fresh one.
-- **Top-N mode** (`goal="top_n", top_n=10`) ranks everything for three rounds. After that it judges only the documents whose side of the cut is still open (a chance of making the top N between 5% and 95%, checked after each of the last two rounds), plus the nearest decided document on either side as a reference, and stops when none is open. It saves calls by leaving alone the documents that are out and rarely stops early: in simulated typical runs it used about half the planned calls. `ranking.calls_saved` says how many calls a run saved against the fixed plan. [Reading the result](https://app.supposing.app/docs/concepts/intervals/) has the measured rates.
-- **Resumable.** With a `SQLiteStore` (`--state run.db` on the command line), every verdict is saved as it arrives. Run the same command again and it continues; nothing already decided is judged again. The saved verdicts must have been made with the same rubric, prompt and judge; otherwise the run is refused (`state_mismatch`) and nothing is reused. **To add documents to a ranking**, run it again with the same store and the bigger set: the new documents get catch-up comparisons until each has met as many opponents as the others, then the ranking is refit. A document with fewer than three verdicts is shown with the widest range (`few_verdicts`), never a confident one.
+- **Top-N mode** (`top_n=10`) ranks everything for three rounds. After that it judges only the documents whose side of the cut is still open (a chance of making the top N between 5% and 95%, checked after each of the last two rounds), plus the nearest decided document on either side as a reference, and stops when none is open. It saves calls by leaving alone the documents that are out and rarely stops early: in simulated typical runs it used about half the planned calls. `ranking.calls_saved` says how many calls a run saved against the fixed plan. [Reading the result](https://app.supposing.app/docs/concepts/intervals/) has the measured rates.
+- **Resumable.** With a `SQLiteStore` (`--state run.db` on the command line), every verdict is saved as it arrives. Run the same command again and it continues; nothing already decided is judged again. The saved verdicts must have been made with the same rubric, prompt and judge; otherwise the run is refused (`state_mismatch`) and nothing is reused. **To add documents to a ranking**, run it again with the same store and the bigger set: the new documents get catch-up comparisons until each has met as many opponents as the others, then the ranking is refit. A document removed or renamed since (its id is its path) is left out: its comparisons are not judged or fitted, and the note names it. A document with fewer than three verdicts is shown with the widest range (`few_verdicts`), never a confident one.
 
 ### What the tests show
 
@@ -297,8 +298,8 @@ Nothing in the method is new; this packages it, with a range on every place and 
 
 - Keep runs anywhere by implementing the three-method `RunStore` protocol (`load`, `add`, `update`).
 - Use any model by implementing the two-method `Provider` protocol (`complete`, `close`, plain or `async`; [`examples/custom_judge.py`](https://github.com/simulplatform-ai/supposing/blob/main/examples/custom_judge.py)), or pass a judge function (above).
-- `SYSTEM_PROMPT` is exactly what the judge is told.
-- Rank from your eval tool: [promptfoo](https://app.supposing.app/docs/guides/promptfoo/) and [Inspect](https://app.supposing.app/docs/guides/inspect/) (code in [`examples/`](https://github.com/simulplatform-ai/supposing/tree/main/examples)), or rank in CI with the [GitHub Action](https://app.supposing.app/docs/guides/github-action/) (`uses: simulplatform-ai/supposing/action@v0.6.4`).
+- `SYSTEM_PROMPT` is exactly what the judge is told, and `supposing.judge.build_prompt` makes each call's message; a rule-based `Provider` reads that message's blocks with `read_prompt(user)`.
+- Rank from your eval tool: [promptfoo](https://app.supposing.app/docs/guides/promptfoo/) and [Inspect](https://app.supposing.app/docs/guides/inspect/) (code in [`examples/`](https://github.com/simulplatform-ai/supposing/tree/main/examples)), or rank in CI with the [GitHub Action](https://app.supposing.app/docs/guides/github-action/) (`uses: simulplatform-ai/supposing/action@v0.7.0`).
 
 Public names are those in `supposing.__all__`; everything else may change.
 

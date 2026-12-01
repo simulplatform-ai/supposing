@@ -24,5 +24,5 @@ def test_unknown_sample_names_the_real_ones():
 
 def test_a_sample_ranks_with_the_mock_judge():
     s = samples.load("stories")
-    ranking = rank(samples.items("stories"), s["rubric"], provider="mock", rounds=2)
+    ranking = rank(samples.items("stories"), s["rubric"], judge="mock", rounds=2)
     assert len(ranking.leaderboard) == 12

@@ -246,15 +246,18 @@ async def _judge_all(provider: Provider, rubric: str | Rubric, pairs: list[tuple
                 try:
                     verdict = await judge_pair(provider, rubric, text[a], text[b], max_chars)
                 except ProviderError as exc:
-                    if not exc.retryable:
+                    call.cost_usd += (exc.spent.cost_usd or 0.0) if exc.spent else 0.0
+                    if exc.fatal:
                         raise
+                    if not exc.retryable:
+                        break  # this pair was refused (too long, flagged): it counts as unjudged
                     continue
                 call.cost_usd += verdict.completion.cost_usd or 0.0
                 if verdict.winner in ("A", "B", "tie"):
                     call.tie = verdict.winner == "tie"
                     call.winner_item = None if call.tie else a if verdict.winner == "A" else b
                     call.reasoning = verdict.reasoning
-                    break
+                break  # an unreadable reply was already asked again inside judge_pair
         return call
 
     return list(await asyncio.gather(*(one(a, b) for a, b in pairs)))

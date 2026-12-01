@@ -56,6 +56,18 @@ def _judge(value: Any) -> dict[str, Any]:
     return parse_judge(value)
 
 
+# GET /v1/pricing: two catalogue models at our prices, as the API answers.
+PRICING = {"free_grant_usd": 2.0, "min_topup_usd": 5, "max_topup_usd": 1000, "pricing": "catalogue",
+           "models": [{"id": "mistralai/mistral-nemo", "name": "Mistral Nemo", "level": "economy", "vendor": "Mistral",
+                       "open_weights": True, "default": True, "usd_per_mtok_input": 0.0377,
+                       "usd_per_mtok_output": 0.039, "example_usd": 0.0102},
+                      {"id": "anthropic/claude-haiku-5.5", "name": "Claude Haiku 5.5", "level": "quick",
+                       "vendor": "Anthropic", "open_weights": False, "default": True, "usd_per_mtok_input": 0.13,
+                       "usd_per_mtok_output": 0.65, "example_usd": 0.0669}],
+           "example": {"model": "anthropic/claude-haiku-5.5", "items": 40, "rounds": 8, "calls": 160,
+                       "words_per_item": 500, "expected_usd": 0.0669, "max_usd": 0.19}}
+
+
 class FakeAPI:
     def __init__(self, polls_until_done: int = 2):
         self.datasets: dict[str, dict[str, Any]] = {}
@@ -68,9 +80,11 @@ class FakeAPI:
         self.imports: dict[str, list[dict[str, str]]] = {}
         self.commits: list[dict[str, Any]] = []
         self.uploads: list[bytes] = []
+        self.appends: list[tuple[str, httpx.Request]] = []  # POST /datasets/{id}/files and /items, in order
+        self.long_items: dict | None = None  # the estimate's long_items, when a test sets it
         self.balance = 2.0  # prepaid credit; runs on "our key" (any provider but mock) are billed at PRICE a call
         self.refuse_runs_for_credit = False  # answer POST /runs with 402 insufficient_credit, as the API's hold does
-        self.events = True  # serve GET /runs/{id}/events; False answers 404 like a server without it
+        self.events: bool | str = True  # serve GET /runs/{id}/events; False answers 404, "busy" 429
 
     def transport(self) -> httpx.MockTransport:
         return httpx.MockTransport(lambda req: self.handle(req))
@@ -87,12 +101,7 @@ class FakeAPI:
         if req.url.path == "/v1/pricing" and getattr(self, "pricing", None):  # a test's own price list
             return httpx.Response(200, json=self.pricing)
         if req.url.path == "/v1/pricing":  # public
-            return httpx.Response(200, json={"provisional": True, "unit_chars": 24000, "unit_bytes": 24000, "free_grant_usd": 2.0,
-                                             "min_topup_usd": 5, "max_topup_usd": 1000, "tiers": [
-                                                 {"name": "economy", "price_per_call_usd": PRICE,
-                                                  "examples": ["Claude Haiku 5.5"]},
-                                                 {"name": "pro", "price_per_call_usd": 0.06,
-                                                  "examples": ["Claude Sonnet 5.5"]}]})
+            return httpx.Response(200, json=PRICING)
         if req.headers.get("authorization") != "Bearer " + KEY:
             return _err(401, "unauthorized", "Unknown or revoked API key.", "Create a key in Settings.")
         parts = req.url.path.strip("/").split("/")[1:]
@@ -113,8 +122,6 @@ class FakeAPI:
                                                        "created_at": "2026-11-22T10:00:00Z"}], "next_cursor": None})
         if parts == ["billing", "checkout"]:
             return httpx.Response(201, json={"id": "cs_test_1", "url": "https://checkout.test/cs_test_1"})
-        if parts == ["billing", "portal"]:
-            return httpx.Response(200, json={"url": "https://portal.test/p"})
         if parts == ["billing", "subscribe"]:
             return httpx.Response(201, json={"url": "https://checkout.test/cs_sub"})
         if parts == ["usage"]:
@@ -127,7 +134,7 @@ class FakeAPI:
                                              "subscription": None, "upgrade_url": "https://app.test/billing?upgrade=1"})
         if parts == ["settings"]:
             return httpx.Response(200, json={"has_openrouter_key": False, "platform_key_available": False,
-                                             "providers": self.providers})
+                                             "providers": self.providers, "paid_by": "credit"})
         if parts == ["imports"] and m == "POST":
             text = _multipart_file(req)
             rows = list(csv.DictReader(text.splitlines()))
@@ -158,6 +165,27 @@ class FakeAPI:
                                     "items": [{"id": str(uuid.uuid4()), **i, "n_words": len(i["text"].split()),
                                                "n_chars": len(i["text"])} for i in items]}
             return httpx.Response(201, json={**self._ds(ds_id), "skipped": skipped, "duplicates": []})
+        if len(parts) == 3 and parts[0] == "datasets" and parts[2] in ("files", "items") and m == "POST":
+            if parts[1] not in self.datasets:
+                return _err(404, "dataset_not_found", "Dataset not found.", "List datasets to find its id.")
+            self.appends.append((parts[2], req))
+            if parts[2] == "items":
+                new_items = [{"id": str(uuid.uuid4()), "title": i["title"], "text": i["text"],
+                              "source_id": i.get("source_id"), "n_words": len(i["text"].split()),
+                              "n_chars": len(i["text"])} for i in body["items"]]
+                self.datasets[parts[1]]["items"] += new_items
+                return httpx.Response(201, json=self._ds(parts[1]))
+            added, skipped = [], []
+            for fname, content in _multipart_files(req):
+                base, text = fname.rsplit("/", 1)[-1], content.decode("utf-8", errors="replace").strip()
+                if not text:
+                    skipped.append({"filename": fname, "reason": "no text"})
+                    continue
+                added.append({"id": str(uuid.uuid4()), "title": base.rsplit(".", 1)[0], "text": text,
+                              "filename": base, "source_id": base, "n_words": len(text.split()), "n_chars": len(text)})
+            self.datasets[parts[1]]["items"] += added
+            return httpx.Response(201, json={**self._ds(parts[1]), "added": len(added), "skipped": skipped,
+                                             "warnings": [], "duplicates": []})
         if parts == ["datasets", "upload"]:  # like the server: title from the first heading, source_id the file
             self.uploads.append(req.content)
             ds_id = str(uuid.uuid4())
@@ -187,8 +215,16 @@ class FakeAPI:
                                     "items": items}
             return httpx.Response(201, json=self._ds(ds_id))
         if parts == ["datasets"]:
-            return httpx.Response(200, json={"data": [{**self._ds(d), "items": None} for d in self.datasets],
-                                             "next_cursor": None})
+            return httpx.Response(200, json={"data": [self._ds(d) for d in self.datasets], "next_cursor": None})
+        if len(parts) == 3 and parts[0] == "datasets" and parts[2] == "items" and m == "GET":
+            if parts[1] not in self.datasets:
+                return _err(404, "dataset_not_found", "Dataset not found.", "List datasets to find its id.")
+            rows = [{k: v for k, v in i.items() if k != "text"} for i in self.datasets[parts[1]]["items"]]
+            start = int(req.url.params.get("cursor") or 0)
+            limit = int(req.url.params.get("limit") or 200)
+            more = start + limit < len(rows)
+            return httpx.Response(200, json={"data": rows[start:start + limit],
+                                             "next_cursor": str(start + limit) if more else None})
         if len(parts) == 2 and parts[0] == "datasets":
             if parts[1] not in self.datasets:
                 return _err(404, "dataset_not_found", "Dataset not found.", "List datasets to find its id.")
@@ -197,30 +233,39 @@ class FakeAPI:
             self.models_params = dict(req.url.params)
             if getattr(self, "models_body", None):
                 return httpx.Response(200, json=self.models_body)
-            lv = [{"id": k, "name": k.title(), "provider": "Anthropic", "judge": _judge(k), "level": k,
-                   "recommended": k == "quick", "tier": "economy", "price_per_call_usd": PRICE, "zdr": True,
-                   "available": True, "unavailable_reason": None, "action": None,
-                   "est_run_usd_min": 0.01 if "dataset_id" in req.url.params else None,
-                   "est_run_usd_max": 0.05 if "dataset_id" in req.url.params else None}
+            lv = [{"id": k, "kind": "catalogue", "default": k == "quick", "name": k.title(), "provider": "Anthropic",
+                   "judge": _judge(k), "level": k,
+                   "recommended": k == "quick", "zdr": True,
+                   "available": True, "unavailable_reason": None, "action": None, "prices": None,
+                   "cost_usd": {"per_call": PRICE, "expected": None,
+                                "min": 0.01 if "dataset_id" in req.url.params else None,
+                                "max": 0.05 if "dataset_id" in req.url.params else None}}
                   for k in ("quick", "balanced", "thorough")]
-            other = {**lv[0], "id": "openai/gpt-6-luna", "name": "GPT-6 Luna", "level": None, "recommended": False,
-                     "zdr": False, "available": False, "unavailable_reason": "tier_not_covered", "action": "own_key"}
-            return httpx.Response(200, json={"levels": lv, "default": "quick", "data": [*lv, other], "local": [],
-                                             "paid_by": "credit", "balance_usd": self.balance,
-                                             "zero_data_retention": False, "next_cursor": None})
+            other = {**lv[0], "id": "openai/gpt-6-luna", "kind": "openrouter", "default": False, "name": "GPT-6 Luna",
+                     "level": None, "recommended": False,
+                     "zdr": False, "available": False, "unavailable_reason": "not_in_catalogue", "action": "own_key"}
+            return httpx.Response(200, json={"data": [*lv, other], "next_cursor": None})
         if parts == ["runs", "estimate"]:
             n = len(self.datasets[body["dataset_id"]]["items"])
             billed = _judge(body.get("judge"))["provider"] != "mock"
-            return httpx.Response(200, json={"type": "ranking", "n_items": n, "min_calls": n, "max_calls": 4 * n,
-                                             "est_input_tokens": 1000, "est_output_tokens": 100, "billed": billed,
-                                             "price_tier": "economy" if billed else None,
-                                             "price_per_call_usd": PRICE if billed else None,
-                                             "est_cost_usd": round(4 * n * PRICE, 4) if billed else 0.0,
-                                             "est_cost_usd_min": round(n * PRICE, 4) if billed else 0.0,
-                                             "est_seconds": 12})
+            most = round(4 * n * PRICE, 4) if billed else 0.0
+            short = billed and most > self.balance + 1e-9
+            return httpx.Response(200, json={
+                "type": "ranking", "n_items": n, "calls": {"max": 4 * n, "min": n},
+                "tokens": {"input": 1000, "output": 100}, "billed": billed,
+                "cost_usd": {"expected": round(2 * n * PRICE, 4) if billed else None, "max": most,
+                             "min": round(n * PRICE, 4) if billed else 0.0, "per_call": PRICE if billed else None},
+                "held_usd": most if billed else None, "balance_usd": self.balance if billed else None,
+                "balance_after_usd": round(self.balance - most, 4) if billed else None,
+                "prices": {"usd_per_mtok_input": 0.13, "usd_per_mtok_output": 0.65, "fixed": True} if billed else None,
+                "seconds": 12, "can_start": not short,
+                "blockers": [{"code": "insufficient_credit", "message": "This run holds at most $%.2f of credit "
+                              "while it runs, and the balance is $%.2f." % (most, self.balance),
+                              "hint": "Add credit."}] if short else [],
+                **({"long_items": self.long_items} if self.long_items else {})})
         if parts == ["runs"] and m == "POST":
             if self.refuse_runs_for_credit:
-                return _err(402, "insufficient_credit", "This run needs up to $0.05 of credit and the balance is $0.01.",
+                return _err(402, "insufficient_credit", "This run holds at most $0.05 of credit while it runs, and the balance is $0.01.",
                             "Add credit at https://app.test/billing, or use your own OpenRouter key in Settings "
                             "(never billed).")
             if body["dataset_id"] not in self.datasets:
@@ -230,7 +275,7 @@ class FakeAPI:
                                  "dataset_id": body["dataset_id"], "dataset_name": "d",
                                  "judge": _judge(body.get("judge")),
                                  "ranking": body["ranking"], "max_cost_usd": body.get("max_cost_usd"),
-                                 "planned_calls": 8, "note": None, "error": None, "polls": 0,
+                                 "planned_calls": 8, "status_message": None, "error": None, "polls": 0,
                                  "created_at": "2026-11-22T10:00:00Z", "started_at": None, "finished_at": None}
             return httpx.Response(201, json=self._run(run_id))
         if parts == ["runs"]:
@@ -244,19 +289,22 @@ class FakeAPI:
                 return httpx.Response(204)
             if len(parts) == 2:
                 run["polls"] += 1
-                if run["status"] not in ("canceled",):
+                if run["status"] not in ("canceled", "done"):  # an ended run stays ended
                     run["status"] = "done" if run["polls"] >= self.polls_until_done else "running"
                 return httpx.Response(200, json=self._run(parts[1]))
             if parts[2] == "events":
+                if self.events == "busy":  # the server's cap on open streams (sp-m1d.16)
+                    return _err(429, "rate_limited", "Too many open event streams.")
                 if not self.events:
                     return _err(404, "not_found", "No route.")
                 lines = [": keep-alive", ""]
                 for status in (("canceled",) if run["status"] == "canceled" else ("running", "running", "done")):
                     run["status"] = status
                     leaders = [{"item_id": "x", "title": "doc0.md", "rating": 1500, "rank": 1}]
-                    ev = {"event": "progress" if status == "running" else "finished", "run": self._run(parts[1]),
-                          "leaders": leaders if status == "done" else []}
-                    lines += ["data: " + json.dumps(ev), ""]
+                    kind = "run.progress" if status == "running" else "run.%s" % status
+                    ev = {"id": "%s-%d" % (status, len(lines)), "type": kind, "created_at": "2026-12-01T10:00:00Z",
+                          "data": self._run(parts[1]), "leaders": leaders if status == "done" else []}
+                    lines += ["event: " + kind, "id: " + ev["id"], "data: " + json.dumps(ev), ""]
                 return httpx.Response(200, text="\n".join(lines), headers={"content-type": "text/event-stream"})
             if parts[2] == "cancel":
                 run["status"] = "canceled"
@@ -271,7 +319,8 @@ class FakeAPI:
                     "run_id": parts[1], "type": "ranking", "final": run["status"] == "done",
                     "summary": "%s ranks first." % items[0]["title"],
                     "ranking": {"leaderboard": board, "diagnostics": {"n_decided": 8}, "interval": "90%",
-                                "n_draws": 200, "n_bootstrap": 200, "groups": display_groups(board)}})
+                                "n_draws": 200, "groups": display_groups(board),
+                                "failed": 0, "truncated": [], "max_chars": 60000}})
             if parts[2] == "comparisons":
                 ids = [i["id"] for i in self.datasets[run["dataset_id"]]["items"]][:2]
                 titles = [i["title"] for i in self.datasets[run["dataset_id"]]["items"]][:2]
@@ -284,12 +333,11 @@ class FakeAPI:
 
     def _ds(self, ds_id: str) -> dict[str, Any]:
         d = self.datasets[ds_id]
-        return {**{k: v for k, v in d.items() if k != "items"}, "n_items": len(d["items"]),
-                "items": [{k: v for k, v in i.items() if k != "text"} for i in d["items"]]}
+        return {**{k: v for k, v in d.items() if k != "items"}, "n_items": len(d["items"])}
 
     def _run(self, run_id: str) -> dict[str, Any]:
         r = self.runs[run_id]
         done = r["status"] == "done"
         return {**{k: v for k, v in r.items() if k != "polls"},
-                "progress": {"total": 8, "done": 8 if done else 3, "failed": 0, "in_flight": 0 if done else 2,
-                             "pending": 0 if done else 3, "round": 2, "cost_usd": 0.0}}
+                "calls": {"total": 8, "done": 8 if done else 3, "failed": 0, "running": 0 if done else 2,
+                          "pending": 0 if done else 3}, "round": 2, "cost_usd": 0.0}

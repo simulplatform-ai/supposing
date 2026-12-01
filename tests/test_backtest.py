@@ -8,7 +8,7 @@ import re
 import numpy as np
 import pytest
 
-from supposing import Completion, Item, backtest, planned_tune_calls, train_test_split, tune
+from supposing import Completion, Item, backtest, planned_tune_calls, read_prompt, train_test_split, tune
 
 
 class FeatureJudge:
@@ -23,8 +23,8 @@ class FeatureJudge:
         self.seen: list[tuple[str, str]] = []
 
     async def complete(self, system, user):
-        criteria = re.search(r"<criteria>\n(.*?)\n</criteria>", user, re.S).group(1).lower()
-        a, b = (re.search(r"<%s>\n(.*?)\n</%s>" % (t, t), user, re.S).group(1) for t in ("text_a", "text_b"))
+        blocks = read_prompt(user)
+        criteria, a, b = blocks["criteria"].lower(), blocks["text_a"], blocks["text_b"]
         self.seen.append((a.split()[0], b.split()[0]))
 
         def score(text):
@@ -32,7 +32,7 @@ class FeatureJudge:
             return sum(v for k, v in feats.items() if k in criteria)
 
         p = 1 / (1 + math.exp(-self.sharpness * (score(a) - score(b))))
-        u = int(hashlib.sha256(user.encode()).hexdigest()[:8], 16) / 0xFFFFFFFF
+        u = int(hashlib.sha256(user.replace(blocks["nonce"], "").encode()).hexdigest()[:8], 16) / 0xFFFFFFFF
         return Completion('{"reasoning": "r", "winner": "%s"}' % ("A" if u < p else "B"), cost_usd=0.001)
 
     async def close(self):

@@ -163,9 +163,23 @@ def test_importing_and_using_the_library_sends_nothing(tmp_path):
             "def no(*a, **k): raise SystemExit('network used')\n"
             "urllib.request.urlopen = no\n"
             "import supposing\n"
-            "supposing.rank({'a': 'x [[q=0.2]]', 'b': 'y [[q=0.8]]'}, 'Which?', provider='mock')\n"
+            "supposing.rank({'a': 'x [[q=0.2]]', 'b': 'y [[q=0.8]]'}, 'Which?', judge='mock')\n"
             "print(sorted(m for m in sys.modules if 'telemetry' in m))\n")
     env = {k: v for k, v in os.environ.items() if k not in telemetry.CI_VARS and not k.startswith("PYTEST")}
     env["SUPPOSING_CONFIG"] = str(tmp_path / "config.json")
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env, check=True).stdout
     assert out.strip() == "[]" and not (tmp_path / "telemetry.json").exists()
+
+
+def test_every_level_is_reported_by_name():
+    """economy was reported as "other" (sp-m1d.74): every judge level is its own model value."""
+    from supposing.cli.telemetry import model_kind
+    from supposing.cloud.judges import LEVELS
+
+    for level, model in LEVELS.items():
+        assert model_kind(model, level, "openrouter") == level
+        event = {"install_id": "66bd8cef-f99c-41f0-9b3d-edf781c455db", "command": "run", "version": "0.6.6",
+                 "python": "3.13", "os": "darwin", "local": False, "judge": "openrouter", "model": level,
+                 "items": "6-20", "rounds": 8, "both_orders": False, "sample": None, "duration": "<1s",
+                 "outcome": "ok"}
+        assert schema.valid(event), schema.problems(event)

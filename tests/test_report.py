@@ -162,7 +162,7 @@ def test_nothing_decided():
 
 
 def test_ranking_carries_summary_and_interval():
-    ranking = rank({"a": "[[q=0.9]] a", "b": "[[q=0.1]] b", "c": "[[q=0.5]] c"}, "Better?", provider="mock")
+    ranking = rank({"a": "[[q=0.9]] a", "b": "[[q=0.1]] b", "c": "[[q=0.5]] c"}, "Better?", judge="mock")
     assert ranking.summary == summarize(ranking.leaderboard, ranking.diagnostics)
     assert ranking.interval == "90%" and ranking.n_draws > 0
 

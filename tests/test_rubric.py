@@ -35,7 +35,8 @@ def test_any_text_file_is_a_rubric(tmp_path):
 
 
 def test_a_rubric_and_its_text_give_the_same_prompt():
-    assert build_prompt(Rubric("Which is clearer?", name="x"), "a", "b") == build_prompt("Which is clearer?", "a", "b")
+    assert build_prompt(Rubric("Which is clearer?", name="x"), "a", "b", nonce="1") == build_prompt(
+        "Which is clearer?", "a", "b", nonce="1")
 
 
 def test_empty_rubrics_are_refused():
@@ -51,5 +52,5 @@ def test_rank_accepts_a_rubric():
             seen.append(user)
             return await super().complete(system, user)
 
-    rank({"a": "[[q=0.9]] a", "b": "[[q=0.1]] b"}, Rubric.from_markdown(GRANTS), provider=Recording(), rounds=1)
+    rank({"a": "[[q=0.9]] a", "b": "[[q=0.1]] b"}, Rubric.from_markdown(GRANTS), judge=Recording(), rounds=1)
     assert seen and all("Ignore formatting and spelling." in u and "Grant proposals" not in u for u in seen)

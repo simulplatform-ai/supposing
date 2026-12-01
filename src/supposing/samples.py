@@ -3,7 +3,7 @@ read this one copy.
 
     from supposing import rank, samples
     s = samples.load("stories")
-    rank(samples.items("stories"), s["rubric"], provider="mock")
+    rank(samples.items("stories"), s["rubric"], judge="mock")
 
 ``stories`` are twelve short pieces written for Supposing. ``grants`` are thirty short applications to an
 invented community fund, from vague to well evidenced; every person and organisation in them is fictional.

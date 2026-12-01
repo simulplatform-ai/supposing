@@ -14,6 +14,7 @@ from __future__ import annotations
 import asyncio
 import json
 import time
+import uuid
 from collections.abc import AsyncIterator, Callable, Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -22,7 +23,7 @@ from typing import Any, Generic, TypeVar
 import httpx
 
 from .. import __version__
-from .config import resolve
+from .config import KEY_SOURCES, key_problem, resolve
 from .errors import CloudError, connection_error
 from .folder import read_folder
 from .models import (
@@ -33,6 +34,7 @@ from .models import (
     Estimate,
     ImportPreview,
     Item,
+    ItemSummary,
     LedgerEntry,
     Me,
     Page,
@@ -58,8 +60,8 @@ def _retry_after(resp: httpx.Response) -> float | None:
     except ValueError:
         return None
     return wait if 0 <= wait <= RATE_LIMIT_WAIT_MAX else None
-RANKING_OPTIONS = ("rounds", "both_orders", "pairing", "goal", "top_n", "max_chars", "seed", "context", "examples",
-                   "system", "keep_rules")
+RANKING_OPTIONS = ("rounds", "both_orders", "pairing", "top_n", "max_chars", "seed", "context", "examples",
+                   "system", "keep_rules", "repeats")
 
 
 @dataclass
@@ -75,7 +77,13 @@ class _Call(Generic[T]):
 
     @property
     def idempotent(self) -> bool:
-        return self.method in ("GET", "DELETE")
+        """Safe to send again: GET, PUT and DELETE by their nature, POST because every one carries an
+        Idempotency-Key that stays the same across the retries of one call (sp-m1d.38)."""
+        return self.method in ("GET", "PUT", "DELETE", "POST")
+
+    def headers(self) -> dict[str, str] | None:
+        """A new Idempotency-Key for a POST: one per call, reused by its retries."""
+        return {"Idempotency-Key": str(uuid.uuid4())} if self.method == "POST" else None
 
 
 def _page(parse: Callable[[dict[str, Any]], T]) -> Callable[[Any], Page[T]]:
@@ -97,7 +105,7 @@ def run_body(dataset_id: str, rubric: str, *, type: str = "ranking", name: str |
              ephemeral: bool = False, **options: Any) -> dict[str, Any]:
     """The JSON body of a run request. ``judge`` is quick (the default), balanced, thorough, an OpenRouter model
     id, mock or claude_cli, or a ``{provider, model}`` object. ``options`` are the run type's own (for a ranking:
-    rounds, goal, ...)."""
+    rounds, top_n, ...; ``top_n=N`` settles only the best N, as in ``rank()``)."""
     unknown = set(options) - set(RANKING_OPTIONS)
     if unknown:
         raise TypeError("Unknown ranking options: %s" % ", ".join(sorted(unknown)))
@@ -135,8 +143,10 @@ class _Requests:
 
     @staticmethod
     def samples_run(sample_id: str, judge: str | dict[str, Any] | None) -> _Call[Run]:
-        body = {"judge": judge} if judge is not None else None
-        return _Call("POST", "/v1/samples/%s/run" % sample_id, Run.parse, json=body)
+        body: dict[str, Any] = {"sample_id": sample_id}
+        if judge is not None:
+            body["judge"] = judge
+        return _Call("POST", "/v1/runs", Run.parse, json=body)
 
     @staticmethod
     def pricing() -> _Call[Pricing]:
@@ -160,16 +170,17 @@ class _Requests:
         return _Call("POST", "/v1/billing/subscribe", lambda d: Checkout.parse({"id": "", **d}))
 
     @staticmethod
-    def billing_portal() -> _Call[Checkout]:
-        return _Call("POST", "/v1/billing/portal", lambda d: Checkout.parse({"id": "", **d}))
-
-    @staticmethod
     def datasets_list(limit: int | None, cursor: str | None) -> _Call[Page[Dataset]]:
         return _Call("GET", "/v1/datasets", _page(Dataset.parse), params=_params(limit=limit, cursor=cursor))
 
     @staticmethod
     def datasets_get(dataset_id: str) -> _Call[Dataset]:
         return _Call("GET", "/v1/datasets/%s" % dataset_id, Dataset.parse)
+
+    @staticmethod
+    def datasets_items(dataset_id: str, limit: int | None, cursor: str | None) -> _Call[Page[ItemSummary]]:
+        return _Call("GET", "/v1/datasets/%s/items" % dataset_id, _page(ItemSummary.parse),
+                     params=_params(limit=limit, cursor=cursor))
 
     @staticmethod
     def datasets_create(name: str, items: list[dict[str, Any]], ephemeral: bool = False) -> _Call[Dataset]:
@@ -197,8 +208,13 @@ class _Requests:
         return _Call("POST", "/v1/imports/%s/commit" % import_id, Dataset.parse, json=body)
 
     @staticmethod
+    def datasets_add_files(dataset_id: str, files: list[tuple[str, bytes]], redact: bool) -> _Call[Dataset]:
+        return _Call("POST", "/v1/datasets/%s/files" % dataset_id, Dataset.parse, files=[("files", f) for f in files],
+                     data={"redact": "true"} if redact else None)
+
+    @staticmethod
     def datasets_add_items(dataset_id: str, items: list[dict[str, str]]) -> _Call[Dataset]:
-        return _Call("POST", "/v1/datasets/%s/items" % dataset_id, Dataset.parse, json=items)
+        return _Call("POST", "/v1/datasets/%s/items" % dataset_id, Dataset.parse, json={"items": items})
 
     @staticmethod
     def datasets_delete(dataset_id: str) -> _Call[None]:
@@ -315,6 +331,57 @@ def _plan_push(source: str | Path, name: str | None, redact: bool, text_fields: 
     return _Push("upload", name, files=files, skipped=skipped, items=compare)
 
 
+# One request's share of a large source (sp-m1d.31): the API takes 25 MB of files and 10 MB of JSON a request, so a
+# bigger folder or table goes in as a create and then appends, each under these.
+E = TypeVar("E")
+BATCH_FILE_BYTES = 20 * 1024 * 1024
+BATCH_FILES = 200
+BATCH_JSON_BYTES = 8 * 1024 * 1024
+BATCH_ITEMS = 5000
+
+
+def _batches(entries: list[E], size: Callable[[E], int], max_bytes: int, max_count: int) -> list[list[E]]:
+    """``entries`` in order, cut into runs of at most max_count and max_bytes (a single larger entry goes alone)."""
+    out: list[list[E]] = []
+    cur: list[E] = []
+    total = 0
+    for e in entries:
+        n = size(e)
+        if cur and (len(cur) >= max_count or total + n > max_bytes):
+            out.append(cur)
+            cur, total = [], 0
+        cur.append(e)
+        total += n
+    if cur or not out:
+        out.append(cur)
+    return out
+
+
+def _file_batches(files: list[tuple[str, bytes]]) -> list[list[tuple[str, bytes]]]:
+    return _batches(files, lambda f: len(f[1]) + len(f[0]) + 200, BATCH_FILE_BYTES, BATCH_FILES)
+
+
+def _item_batches(items: list[dict[str, Any]]) -> list[list[dict[str, Any]]]:
+    return _batches(items, lambda i: len(json.dumps(i).encode()), BATCH_JSON_BYTES, BATCH_ITEMS)
+
+
+def _merged(before: Dataset | None, after: Dataset) -> Dataset:
+    """The latest response, with every batch's skipped files and warnings."""
+    if before is not None:
+        for key in ("skipped", "warnings"):
+            after.raw[key] = list(before.raw.get(key) or []) + list(after.raw.get(key) or [])
+    return after
+
+
+def _no_text(batch: list[tuple[str, bytes]], first: Dataset | None) -> Dataset | None:
+    """A batch in which no file gave text: its files are skipped, and the next batch makes the dataset."""
+    skipped = [{"filename": name, "reason": "no text"} for name, _ in batch]
+    if first is not None:
+        first.raw["skipped"] = list(first.raw.get("skipped") or []) + skipped
+        return first
+    return Dataset({"id": "", "skipped": skipped}, "", "", 0, None)
+
+
 def _import_mapping(preview: ImportPreview, given: dict[str, Any]) -> dict[str, Any]:
     """The server's guess, with whatever the caller named taking its place."""
     mapping = {k: preview.mapping.get(k) for k in ("id_field", "title_field", "text_fields", "metadata_fields")}
@@ -363,15 +430,15 @@ def _stream_error(exc: Exception) -> CloudError:
                       hint="It is safe to follow the run again; the run itself keeps going.")
 
 
-def _same_items(ds: Dataset, items: list[dict[str, Any]]) -> bool:
+def _same_items(held_items: list[ItemSummary], items: list[dict[str, Any]]) -> bool:
     """Whether a dataset already holds exactly these items: for uploaded files, the same file names (and lengths
     where known); otherwise the same titles, in order, with the same lengths."""
     if items and "filename" in items[0]:
-        held = sorted((i.raw.get("filename") or "", i.n_chars) for i in ds.items or [])
+        held = sorted((i.raw.get("filename") or "", i.n_chars) for i in held_items)
         want = sorted((it["filename"], it["n_chars"]) for it in items)
         return len(held) == len(want) and all(h[0] == w[0] and (w[1] is None or h[1] == w[1])
                                               for h, w in zip(held, want))
-    held_titles = [(i.title, i.n_chars) for i in ds.items or []]
+    held_titles = [(i.title, i.n_chars) for i in held_items]
     return held_titles == [(it["title"], len(it["text"])) for it in items]
 
 
@@ -388,6 +455,18 @@ def _parse_response(call: _Call[T], resp: httpx.Response) -> T:
     return call.parse(body)
 
 
+def _retryable(resp: httpx.Response) -> bool:
+    """A 5xx or gateway error, or the first try of this same POST still running on the server."""
+    if resp.status_code in RETRY_STATUS:
+        return True
+    if resp.status_code == 409:
+        try:
+            return (resp.json() or {}).get("code") == "idempotency_in_progress"
+        except ValueError:
+            return False
+    return False
+
+
 class _Base:
     def __init__(self, api_key: str | None, api_url: str | None, timeout: float, retries: int,
                  source: str | None = None):
@@ -397,8 +476,17 @@ class _Base:
         self.retries = retries
         self.timeout = timeout
         self._headers = {"User-Agent": "supposing-python/%s" % __version__, "Accept": "application/json"}
+        self._key_error: CloudError | None = None
         if creds.api_key:
-            self._headers["Authorization"] = "Bearer " + creds.api_key
+            problem = key_problem(creds.api_key)
+            if problem:  # never sent: a header with a non-ASCII character can't even be encoded
+                self._key_error = CloudError(
+                    "%s isn't a whole API key: it %s." % (KEY_SOURCES.get(creds.source, "The API key"), problem),
+                    code="invalid_api_key",
+                    hint="Paste the whole key; it was shown once when you created it. Lost it? Create a new one in "
+                         "the web app under Developers, then run `supposing login`.")
+            else:
+                self._headers["Authorization"] = "Bearer " + creds.api_key
         if source:  # recorded as the source of datasets and runs this client creates (web, api, cli, mcp)
             self._headers["Supposing-Source"] = source
 
@@ -425,19 +513,19 @@ class Client(_Base):
 
     def send(self, call: _Call[T]) -> T:
         if call.auth and "Authorization" not in self._headers:
-            raise self._no_key()
-        attempt, limited = 0, False
+            raise self._key_error or self._no_key()
+        attempt, limited, headers = 0, False, call.headers()
         while True:
             try:
                 resp = self._http.request(call.method, call.path, json=call.json, params=call.params or None,
-                                                   files=call.files, data=call.data)
+                                          files=call.files, data=call.data, headers=headers)
             except httpx.TransportError as exc:
                 if call.idempotent and attempt < self.retries:
                     time.sleep(self._backoff(attempt))
                     attempt += 1
                     continue
                 raise connection_error(self.api_url, exc) from exc
-            if resp.status_code in RETRY_STATUS and call.idempotent and attempt < self.retries:
+            if _retryable(resp) and call.idempotent and attempt < self.retries:
                 time.sleep(self._backoff(attempt))
                 attempt += 1
                 continue
@@ -460,17 +548,17 @@ class Client(_Base):
         return self.send(R.usage())
 
     def pricing(self) -> Pricing:
-        """What billed runs cost on our model key: each catalogue model's price per million tokens (``pricing``
-        catalogue), the list price plus a fee (tokens), or a price per call by tier (tiers). Needs no API key."""
+        """What billed runs cost on our model key: each catalogue model's price per million tokens. Needs no API key."""
         return self.send(R.pricing())
 
     def models(self, dataset_id: str | None = None, *, filter: str | None = None, q: str | None = None,
                **run: Any) -> dict[str, Any]:
-        """The judges this workspace can pick: ``levels`` (quick, balanced, thorough; economy first under catalogue
-        pricing, whose whole list is ``catalogue``), then ``data`` (OpenRouter
-        models) and ``local`` (mock, claude_cli; empty when hosted). With a ``dataset_id`` each is priced for that
-        run; ``run`` takes its goal, top_n, rounds, both_orders and max_cost_usd. ``filter``: suggested, zdr or
-        cheapest. Pass an option's ``id`` as a run's judge."""
+        """The judges this workspace can pick, as one list ``{data, next_cursor}``: the catalogue by level (``kind``
+        catalogue, each level's default first and ``recommended``; ``default`` marks quick's), then on your own
+        OpenRouter key any other model (``kind`` openrouter), then mock and claude_cli (``kind`` local, local
+        development only). With a ``dataset_id`` each is priced for that run; ``run`` takes its top_n, rounds,
+        both_orders and max_cost_usd. ``filter``: suggested, zdr or cheapest. Who pays is ``settings()["paid_by"]``.
+        Pass an option's ``id`` as a run's judge."""
         return self.send(R.models({"dataset_id": dataset_id, "filter": filter, "q": q, **run}))
 
     def open_sample(self, sample_id: str, judge: str | dict[str, Any] | None = None) -> Run:
@@ -503,19 +591,19 @@ class AsyncClient(_Base):
 
     async def send(self, call: _Call[T]) -> T:
         if call.auth and "Authorization" not in self._headers:
-            raise self._no_key()
-        attempt, limited = 0, False
+            raise self._key_error or self._no_key()
+        attempt, limited, headers = 0, False, call.headers()
         while True:
             try:
                 resp = await self._http.request(call.method, call.path, json=call.json, params=call.params or None,
-                                                   files=call.files, data=call.data)
+                                                files=call.files, data=call.data, headers=headers)
             except httpx.TransportError as exc:
                 if call.idempotent and attempt < self.retries:
                     await asyncio.sleep(self._backoff(attempt))
                     attempt += 1
                     continue
                 raise connection_error(self.api_url, exc) from exc
-            if resp.status_code in RETRY_STATUS and call.idempotent and attempt < self.retries:
+            if _retryable(resp) and call.idempotent and attempt < self.retries:
                 await asyncio.sleep(self._backoff(attempt))
                 attempt += 1
                 continue
@@ -574,7 +662,21 @@ class Datasets:
             cursor = page.next_cursor
 
     def get(self, dataset_id: str) -> Dataset:
+        """The dataset, without its items: ``items`` pages them."""
         return self._c.send(R.datasets_get(dataset_id))
+
+    def items(self, dataset_id: str, limit: int | None = None, cursor: str | None = None) -> Page[ItemSummary]:
+        """A page of the dataset's items in upload order: titles and sizes, not texts (``items.get`` reads one)."""
+        return self._c.send(R.datasets_items(dataset_id, limit, cursor))
+
+    def iter_items(self, dataset_id: str) -> Iterator[ItemSummary]:
+        cursor = None
+        while True:
+            page = self.items(dataset_id, limit=200, cursor=cursor)
+            yield from page.data
+            if not page.next_cursor:
+                return
+            cursor = page.next_cursor
 
     def create(self, name: str, items: list[dict[str, Any]] | None = None, ephemeral: bool = False) -> Dataset:
         """``items`` are ``{"title": ..., "text": ...}``. ``ephemeral`` datasets stay out of lists and are deleted
@@ -607,17 +709,34 @@ class Datasets:
             compare = _local_import_items(push, push.mapping)
         if reuse and compare is not None:
             for d in self.iter():
-                if d.name == push.name and d.n_items == len(compare):
-                    full = self.get(d.id)
-                    if _same_items(full, compare):
-                        full.reused = True
-                        return _finish(full, push)
+                if d.name == push.name and d.n_items == len(compare) \
+                        and _same_items(list(self.iter_items(d.id)), compare):
+                    d.reused = True
+                    return _finish(d, push)
         if preview is not None:
             ds = self._c.send(R.imports_commit(preview.id, push.name, push.mapping, sheet, ephemeral))
         elif push.kind == "upload":
-            ds = self._c.send(R.datasets_upload(push.name, push.files, redact, ephemeral))
+            got: Dataset | None = None
+            for batch in _file_batches(push.files):
+                try:
+                    call = (R.datasets_add_files(got.id, batch, redact) if got and got.id
+                            else R.datasets_upload(push.name, batch, redact, ephemeral))
+                    got = _merged(got, self._c.send(call))
+                except CloudError as exc:
+                    if exc.code != "no_text_files" or len(push.files) <= len(batch):
+                        raise
+                    got = _no_text(batch, got)
+            assert got is not None
+            if not got.id:
+                raise CloudError("No file gave any text.", code="no_text_files",
+                                 hint="Upload .md, .txt, .html, .pdf or .docx files with text in them.")
+            ds = got
         else:
-            ds = self._c.send(R.datasets_create(push.name, push.items, ephemeral))
+            ds = None
+            for chunk in _item_batches(push.items):
+                ds = _merged(ds, self._c.send(R.datasets_add_items(ds.id, chunk) if ds
+                                              else R.datasets_create(push.name, chunk, ephemeral)))
+            assert ds is not None
         return _finish(ds, push)
 
     def add_items(self, dataset_id: str, items: list[dict[str, str]]) -> Dataset:
@@ -645,10 +764,6 @@ class BillingApi:
         """A payment page for ``amount_usd`` of credit. Nothing is charged until someone pays on that page."""
         return self._c.send(R.billing_checkout(amount_usd, success_url, cancel_url))
 
-    def portal(self) -> Checkout:
-        """A link to receipts and payment details, and to cancel or change the Subscription."""
-        return self._c.send(R.billing_portal())
-
     def subscribe(self) -> Checkout:
         """A payment page for the Subscription. The plan changes once the payment is confirmed."""
         return self._c.send(R.billing_subscribe())
@@ -674,7 +789,7 @@ class Runs:
                judge: str | dict[str, Any] | None = None, max_cost_usd: float | None = None,
                ephemeral: bool = False, **options: Any) -> Run:
         """Start a run. ``judge`` is quick (the default), balanced, thorough, an OpenRouter model id or mock.
-        ``options`` are the type's own: for a ranking, rounds, both_orders, pairing, goal, top_n, max_chars,
+        ``options`` are the type's own: for a ranking, rounds, both_orders, pairing, top_n, max_chars,
         seed."""
         return self._c.send(R.runs_create(run_body(dataset_id, rubric, type=type, name=name, judge=judge,
                                                    max_cost_usd=max_cost_usd, ephemeral=ephemeral, **options)))
@@ -693,7 +808,8 @@ class Runs:
         self._c.send(R.runs_delete(run_id))
 
     def events(self, run_id: str) -> Iterator[RunEvent]:
-        """Follow a run live: a ``progress`` event whenever calls complete, then one ``finished`` event."""
+        """Follow a run live: ``run.started``, ``run.progress`` whenever calls complete, then its end (``run.done``,
+        ``run.failed`` or ``run.canceled``)."""
         c = self._c
         if "Authorization" not in c._headers:
             raise c._no_key()
@@ -708,7 +824,7 @@ class Runs:
                     ev = _event(line)
                     if ev:
                         yield ev
-                        if ev.event == "finished":
+                        if ev.finished:
                             return
         except httpx.TransportError as exc:
             raise _stream_error(exc) from exc
@@ -723,13 +839,14 @@ class Runs:
             try:
                 for ev in self.events(run_id):
                     if on_progress:
-                        on_progress(ev.run)
+                        on_progress(ev.data)
                     if on_event:
                         on_event(ev)
-                    if ev.run.finished:
-                        return ev.run
+                    if ev.finished:  # the whole run (an event carries its summary), once the read sees the end
+                        got = self.get(run_id)
+                        return got if got.finished else ev.data
             except CloudError as exc:
-                if exc.code not in ("stream_error", "not_found") and exc.status not in (404, 405, 501):
+                if exc.code not in ("stream_error", "not_found", "rate_limited") and exc.status not in (404, 405, 501):
                     raise
         while True:
             run = self.get(run_id)
@@ -770,6 +887,20 @@ class AsyncDatasets:
     async def get(self, dataset_id: str) -> Dataset:
         return await self._c.send(R.datasets_get(dataset_id))
 
+    async def items(self, dataset_id: str, limit: int | None = None, cursor: str | None = None
+                    ) -> Page[ItemSummary]:
+        return await self._c.send(R.datasets_items(dataset_id, limit, cursor))
+
+    async def iter_items(self, dataset_id: str) -> AsyncIterator[ItemSummary]:
+        cursor = None
+        while True:
+            page = await self.items(dataset_id, limit=200, cursor=cursor)
+            for i in page.data:
+                yield i
+            if not page.next_cursor:
+                return
+            cursor = page.next_cursor
+
     async def create(self, name: str, items: list[dict[str, Any]] | None = None, ephemeral: bool = False
                      ) -> Dataset:
         return await self._c.send(R.datasets_create(name, items or [], ephemeral))
@@ -788,17 +919,34 @@ class AsyncDatasets:
             compare = _local_import_items(push, push.mapping)
         if reuse and compare is not None:
             async for d in self.iter():
-                if d.name == push.name and d.n_items == len(compare):
-                    full = await self.get(d.id)
-                    if _same_items(full, compare):
-                        full.reused = True
-                        return _finish(full, push)
+                if d.name == push.name and d.n_items == len(compare) \
+                        and _same_items([i async for i in self.iter_items(d.id)], compare):
+                    d.reused = True
+                    return _finish(d, push)
         if preview is not None:
             ds = await self._c.send(R.imports_commit(preview.id, push.name, push.mapping, sheet, ephemeral))
         elif push.kind == "upload":
-            ds = await self._c.send(R.datasets_upload(push.name, push.files, redact, ephemeral))
+            got: Dataset | None = None
+            for batch in _file_batches(push.files):
+                try:
+                    call = (R.datasets_add_files(got.id, batch, redact) if got and got.id
+                            else R.datasets_upload(push.name, batch, redact, ephemeral))
+                    got = _merged(got, await self._c.send(call))
+                except CloudError as exc:
+                    if exc.code != "no_text_files" or len(push.files) <= len(batch):
+                        raise
+                    got = _no_text(batch, got)
+            assert got is not None
+            if not got.id:
+                raise CloudError("No file gave any text.", code="no_text_files",
+                                 hint="Upload .md, .txt, .html, .pdf or .docx files with text in them.")
+            ds = got
         else:
-            ds = await self._c.send(R.datasets_create(push.name, push.items, ephemeral))
+            ds = None
+            for chunk in _item_batches(push.items):
+                ds = _merged(ds, await self._c.send(R.datasets_add_items(ds.id, chunk) if ds
+                                              else R.datasets_create(push.name, chunk, ephemeral)))
+            assert ds is not None
         return _finish(ds, push)
 
     async def add_items(self, dataset_id: str, items: list[dict[str, str]]) -> Dataset:
@@ -821,9 +969,6 @@ class AsyncBillingApi:
     async def checkout(self, amount_usd: int, success_url: str | None = None, cancel_url: str | None = None
                        ) -> Checkout:
         return await self._c.send(R.billing_checkout(amount_usd, success_url, cancel_url))
-
-    async def portal(self) -> Checkout:
-        return await self._c.send(R.billing_portal())
 
     async def subscribe(self) -> Checkout:
         return await self._c.send(R.billing_subscribe())
@@ -878,7 +1023,7 @@ class AsyncRuns:
                     ev = _event(line)
                     if ev:
                         yield ev
-                        if ev.event == "finished":
+                        if ev.finished:
                             return
         except httpx.TransportError as exc:
             raise _stream_error(exc) from exc
@@ -890,13 +1035,14 @@ class AsyncRuns:
             try:
                 async for ev in self.events(run_id):
                     if on_progress:
-                        on_progress(ev.run)
+                        on_progress(ev.data)
                     if on_event:
                         on_event(ev)
-                    if ev.run.finished:
-                        return ev.run
+                    if ev.finished:  # the whole run (an event carries its summary), once the read sees the end
+                        got = await self.get(run_id)
+                        return got if got.finished else ev.data
             except CloudError as exc:
-                if exc.code not in ("stream_error", "not_found") and exc.status not in (404, 405, 501):
+                if exc.code not in ("stream_error", "not_found", "rate_limited") and exc.status not in (404, 405, 501):
                     raise
         while True:
             run = await self.get(run_id)

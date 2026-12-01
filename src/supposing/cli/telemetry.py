@@ -23,6 +23,7 @@ from typing import Any
 
 from .. import __version__
 from ..cloud.config import config_path
+from ..cloud.judges import LEVELS
 from . import telemetry_schema as schema
 
 TIMEOUT_SECONDS = 1.5
@@ -116,7 +117,7 @@ def judge_kind(provider: str | None, base_url: str | None = None) -> str | None:
 
 def model_kind(model: str | None, level: str | None = None, provider: str | None = None) -> str | None:
     """A short name for a known model; any other model string becomes "other"."""
-    if level in ("quick", "balanced", "thorough"):
+    if level in LEVELS:  # economy, quick, balanced, thorough
         return level
     if provider == "mock":
         return "mock"

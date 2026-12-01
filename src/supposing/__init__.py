@@ -1,7 +1,7 @@
 """Supposing: rank documents with LLM judges.
 
     from supposing import rank
-    ranking = rank({"a.md": text_a, "b.md": text_b, ...}, "Which proposal is most fundable?", provider="mock")
+    ranking = rank({"a.md": text_a, "b.md": text_b, ...}, "Which proposal is most fundable?", judge="mock")
     ranking.leaderboard
 
 Three layers, each usable on its own:
@@ -21,6 +21,8 @@ from __future__ import annotations
 
 from . import present, samples
 from .backtest import Split, TuneCall, Tuning, backtest, decided_pairs, planned_tune_calls, train_test_split, tune
+from .errors import SupposingError
+from .guard import addresses_judge
 from .judge import (
     NUDGE,
     SYSTEM_PROMPT,
@@ -31,10 +33,12 @@ from .judge import (
     apply_verdict,
     judge_pair,
     load_examples,
+    read_prompt,
     run_fingerprint,
 )
 from .providers import Completion, Provider, ProviderError, make_provider
 from .ranking import (
+    MAX_ATTEMPTS,
     Action,
     Comparison,
     ConfigError,
@@ -50,26 +54,29 @@ from .ranking import (
 )
 from .report import display_groups, judge_checks, summarize, tiers
 from .rubric import Rubric
-from .runner import JudgeFunction, Ranking, RunError, rank, run_ranking
+from .runner import JudgeFunction, Ranking, RunError, arank, make_judge, rank, run_ranking
 from .store import MemoryStore, RunStore, SQLiteStore
+from .text import clean_text, decode_text, html_to_text
 
-__version__ = "0.6.6"
+__version__ = "0.7.0"
 
 __all__ = [
     # Run a ranking
-    "rank", "run_ranking", "Ranking", "RunError", "Item", "Rubric", "RankConfig", "ConfigError", "planned_calls",
+    "rank", "arank", "run_ranking", "make_judge", "Ranking", "SupposingError", "RunError", "Item", "Rubric", "RankConfig", "ConfigError", "planned_calls",
     "fewest_calls",
     # The state machine
-    "Comparison", "Action", "next_action", "affordable", "plan_round", "results", "timeline",
+    "Comparison", "Action", "next_action", "affordable", "plan_round", "results", "timeline", "MAX_ATTEMPTS",
     # Results in words
     "summarize", "tiers", "display_groups", "judge_checks", "present", "samples",
     # Check and tune a judge against past decisions
     "backtest", "train_test_split", "Split", "tune", "Tuning", "TuneCall", "decided_pairs", "planned_tune_calls",
     # One judge call
     "judge_pair", "apply_verdict", "apply_error", "SYSTEM_PROMPT", "NUDGE", "run_fingerprint",
-    "Verdict",
+    "Verdict", "read_prompt", "addresses_judge",
     # Customising the judge
     "Example", "load_examples", "JudgePrompt", "JudgeFunction",
     # Judges and stores
     "Provider", "Completion", "ProviderError", "make_provider", "RunStore", "MemoryStore", "SQLiteStore",
+    # Reading files into text, as every surface does
+    "clean_text", "decode_text", "html_to_text",
 ]

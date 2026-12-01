@@ -17,10 +17,10 @@ rubric = "Which document is better?"
 path = Path(tempfile.mkdtemp()) / "run.db"
 
 # First session: two rounds only.
-first = rank(docs, rubric, provider="mock", rounds=2, store=SQLiteStore(path), run_id="demo")
+first = rank(docs, rubric, judge="mock", rounds=2, store=SQLiteStore(path), run_id="demo")
 print("after 2 rounds: %d calls, leader %s" % (len(first.comparisons), first.leaderboard[0]["item_id"]))
 
 # Later, perhaps in another process: ask for six rounds. The first two are reused from the file.
-second = rank(docs, rubric, provider="mock", rounds=6, store=SQLiteStore(path), run_id="demo")
+second = rank(docs, rubric, judge="mock", rounds=6, store=SQLiteStore(path), run_id="demo")
 print("after 6 rounds: %d calls, leader %s" % (len(second.comparisons), second.leaderboard[0]["item_id"]))
 assert all(c.attempts == 1 for c in second.comparisons), "nothing is judged twice"

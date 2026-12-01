@@ -105,11 +105,14 @@ def test_fit_recovers_planted_strengths_from_a_large_sample():
 @pytest.mark.parametrize("pairing", ["swiss", "random"])
 def test_tournament_recovers_planted_order(pairing):
     theta = np.linspace(0, 4, 16)
-    items, comps = judge_run(theta, RankConfig(rounds=20, pairing=pairing), seed=1)
-    b = board(items, comps)
-    fitted = [b[it.id]["rating"] for it in items]
-    assert rating.spearman(fitted, theta) > 0.9
-    assert {e for e, row in b.items() if row["rank"] <= 3} <= {"i15", "i14", "i13", "i12", "i11"}
+    rhos, tops = [], 0
+    for seed in range(6):
+        items, comps = judge_run(theta, RankConfig(rounds=20, pairing=pairing), seed=seed)
+        b = board(items, comps)
+        rhos.append(rating.spearman([b[it.id]["rating"] for it in items], theta))
+        tops += {e for e, row in b.items() if row["rank"] <= 3} <= {"i15", "i14", "i13", "i12", "i11"}
+    assert min(rhos) > 0.85 and np.mean(rhos) > 0.9
+    assert tops >= 5  # the top 3 come from the planted top 5 (20 seeds: 95% of runs, with or without repeats)
 
 
 # Intervals cover at about the stated rate ---------------------------------------------------------
@@ -185,13 +188,14 @@ def test_equal_items_get_overlapping_ranks():
 # Position bias cancels out of the ranking ----------------------------------------------------------
 
 
-def test_one_order_shows_a_random_text_first():
-    """Judged once, each pair shows a random text first: about half the time each item, independent of index."""
-    items, comps = judge_run(np.linspace(0, 3, 11), RankConfig(rounds=40), seed=4)
+def test_one_order_shows_each_text_first_about_half_the_time():
+    """Judged once, each pair shows first the text shown first less often so far: about half the time each item,
+    independent of index (sp-m1d.54)."""
+    items, comps = judge_run(np.linspace(0, 3, 11), RankConfig(rounds=8), seed=4)
     assert len({c.pair_id for c in comps}) == len(comps)  # one comparison per pair
     shares = [sum(c.item_a == it.id for c in comps) / sum(it.id in (c.item_a, c.item_b) for c in comps)
               for it in items]
-    assert all(0.3 <= x <= 0.7 for x in shares), shares
+    assert all(0.35 <= x <= 0.65 for x in shares), shares
     assert abs(np.mean(shares) - 0.5) < 0.05
 
 
@@ -218,10 +222,8 @@ def test_a_strong_position_bias_cancels_out_of_the_ranking(both_orders):
     assert rho_biased > rho_clean - 0.08
     diagnostics = results(*biased_runs[0])["diagnostics"]
     assert diagnostics["first_position_win_rate"] > 0.65
-    if both_orders:
-        assert diagnostics["order_consistency"] < 0.6
-    else:
-        assert diagnostics["order_consistency"] is None
+    # One order: 16 items over 20 rounds meet again, and a rematch takes the other order, so the check is measured.
+    assert diagnostics["order_consistency"] < 0.6
 
 
 @pytest.mark.stats
@@ -348,7 +350,7 @@ def test_top_n_narrows_to_the_cut_and_names_the_right_items(smaller_sample):
     planned, and the top 3 it shows are the true ones. It rarely stops early: a chance of 95% for every item
     near the cut takes more verdicts than 30 rounds give (in the calibration grid no run settled every place)."""
     theta = np.r_[np.linspace(0, 3, 17), [6.0, 6.5, 7.0]]
-    cfg = RankConfig(rounds=30, goal="top_n", top_n=3)
+    cfg = RankConfig(rounds=30, top_n=3)
     items, comps = judge_run(theta, cfg, seed=0)
     assert fewest_calls(20, cfg) <= len(comps) < 0.5 * planned_calls(20, cfg)
     board = results(items, comps, top_n=3)["leaderboard"]
@@ -365,7 +367,7 @@ def test_likely_in_and_out_are_rarely_wrong(smaller_sample):
     for seed in range(12):
         theta = np.random.default_rng(seed).normal(0, 1.0, 40)
         truly = set(np.argsort(-theta)[:5])
-        items, comps = judge_run(theta, RankConfig(rounds=8, goal="top_n", top_n=5, seed=seed), seed=seed)
+        items, comps = judge_run(theta, RankConfig(rounds=8, top_n=5, seed=seed), seed=seed)
         for e in results(items, comps, top_n=5, seed=seed)["leaderboard"]:
             i = int(e["item_id"][1:])
             if e["p_top_n"] >= 0.95 or e["p_top_n"] <= 0.05:
@@ -377,7 +379,7 @@ def test_likely_in_and_out_are_rarely_wrong(smaller_sample):
 @pytest.mark.stats
 def test_top_n_judges_only_open_items_and_anchors(smaller_sample):
     theta = np.random.default_rng(1).normal(0, 1.5, 30)
-    cfg = RankConfig(rounds=8, goal="top_n", top_n=5)
+    cfg = RankConfig(rounds=8, top_n=5)
     items, comps = judge_run(theta, cfg, seed=1)
     for r in range(WARMUP_ROUNDS + 1, max(c.round for c in comps) + 1):
         before = [c for c in comps if c.round < r]
@@ -398,7 +400,7 @@ async def test_ranking_reports_calls_saved(smaller_sample):
     from supposing.providers import MockProvider
 
     docs = [Item(id="d%02d" % i, text="Doc %d [[q=%.3f]]" % (i, i / 20)) for i in range(20)]
-    cfg = RankConfig(rounds=8, goal="top_n", top_n=3)
+    cfg = RankConfig(rounds=8, top_n=3)
     ranking = await run_ranking(docs, "Better?", MockProvider(sharpness=12), cfg)
     assert ranking.calls_saved == planned_calls(20, cfg) - len(ranking.comparisons) > 0
 
@@ -419,11 +421,11 @@ def test_round_robin_plans_every_pair_at_once():
 
 def test_round_robin_recovers_planted_order():
     theta = np.linspace(0, 3, 8)
-    items, comps = judge_run(theta, RankConfig(rounds=4, pairing="round_robin"), seed=2)
+    items, comps = judge_run(theta, RankConfig(rounds=4, pairing="round_robin", repeats=True), seed=2)
     assert max(c.round for c in comps) == 4 and len(comps) == 4 * 28
     assert rating.spearman(point_ratings(items, comps), theta) > 0.85
 
 
 def test_round_robin_cannot_narrow():
     with pytest.raises(ConfigError):
-        RankConfig(pairing="round_robin", goal="top_n")
+        RankConfig(pairing="round_robin", top_n=3)

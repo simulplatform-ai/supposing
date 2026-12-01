@@ -321,3 +321,28 @@ def summarize(leaderboard: list[dict[str, Any]], diagnostics: dict[str, Any], fi
     if caution and not trusted:
         sentence += " " + reliability["line"]
     return sentence
+
+
+FAILED_WARN = 0.05  # a share of failed comparisons above this is said in the summary
+
+
+def shortfalls(leaderboard: list[dict[str, Any]], failed: int = 0, n_comparisons: int = 0,
+               max_chars: int | None = None) -> list[str]:
+    """Sentences for what made a result weaker than asked for, to show with the verdict: documents the judge read
+    only in part (rows with ``truncated``), and comparisons that failed (when more than ``FAILED_WARN`` of them).
+    Empty when there is nothing to say."""
+    out = []
+    cut = [r for r in leaderboard if r.get("truncated")]
+    if cut:
+        longest = max(cut, key=lambda r: r.get("n_chars") or 0)
+        out.append("%s longer than %s characters, so the judge read %s only up to there (longest: %s, %s "
+                   "characters)." % (_count(len(cut), "document was", "documents were"), f"{max_chars or 0:,}",
+                                     "it" if len(cut) == 1 else "them", _name(longest), f"{longest.get('n_chars') or 0:,}"))
+    if failed and n_comparisons and failed > FAILED_WARN * n_comparisons:
+        out.append("%d of %d comparisons failed and are left out, so the ranking rests on fewer verdicts than "
+                   "planned." % (failed, n_comparisons))
+    return out
+
+
+def _count(n: int, one: str, many: str) -> str:
+    return "1 %s" % one if n == 1 else "%d %s" % (n, many)

@@ -39,7 +39,7 @@ async def test_ranking_recovers_latent_order():
 
 def test_rank_sync_entry_point():
     ranking = rank({"a": "[[q=0.9]] good", "b": "[[q=0.1]] bad", "c": "[[q=0.5]] fine"}, "Better?",
-                   provider="mock", rounds=4)
+                   judge="mock", rounds=4)
     assert len(ranking.leaderboard) == 3
 
 
@@ -66,7 +66,7 @@ def test_next_action_stops_at_round_limit():
 
 async def test_top_n_narrows():
     items = corpus(20)
-    cfg = RankConfig(rounds=8, goal="top_n", top_n=3)
+    cfg = RankConfig(rounds=8, top_n=3)
     ranking = await run_ranking(items, "Better?", MockProvider(sharpness=15), cfg)
     assert len(ranking.comparisons) < planned_calls(20, cfg)
 
@@ -84,9 +84,9 @@ async def test_memory_and_resume_give_identical_results(tmp_path):
     full = await run_ranking(items, "Better?", MockProvider(), cfg)
     store = SQLiteStore(tmp_path / "s.db")
     # Run the first round only, then continue in a new "process" from the same file.
-    await run_ranking(items, "Better?", MockProvider(), RankConfig(rounds=1), store, "r1")
+    await run_ranking(items, "Better?", MockProvider(), RankConfig(rounds=1), store=store, run_id="r1")
     store.close()
-    resumed = await run_ranking(items, "Better?", MockProvider(), cfg, SQLiteStore(tmp_path / "s.db"), "r1")
+    resumed = await run_ranking(items, "Better?", MockProvider(), cfg, store=SQLiteStore(tmp_path / "s.db"), run_id="r1")
     assert [e["item_id"] for e in resumed.leaderboard] == [e["item_id"] for e in full.leaderboard]
 
 
@@ -135,17 +135,17 @@ def test_a_saved_run_is_refused_under_a_different_rubric_or_judge(tmp_path):
 
     items = corpus(6)
     path = tmp_path / "run.db"
-    first = rank(items, "Which is clearer?", provider="mock", rounds=2, store=SQLiteStore(path))
-    again = rank(items, "Which is clearer?", provider="mock", rounds=3, store=SQLiteStore(path))
+    first = rank(items, "Which is clearer?", judge="mock", rounds=2, store=SQLiteStore(path))
+    again = rank(items, "Which is clearer?", judge="mock", rounds=3, store=SQLiteStore(path))
     assert again.fingerprint == first.fingerprint
     assert {c.id for c in first.comparisons} <= {c.id for c in again.comparisons}
-    for change in (dict(rubric="Which is shortest?"), dict(provider=MockProvider(model="another-model")),
+    for change in (dict(rubric="Which is shortest?"), dict(judge=MockProvider(model="another-model")),
                    dict(both_orders=True), dict(max_chars=100)):
-        kw = {"rubric": "Which is clearer?", "provider": "mock", "rounds": 2, **change}
+        kw = {"rubric": "Which is clearer?", "judge": "mock", "rounds": 2, **change}
         with pytest.raises(RunError) as err:
             rank(items, kw.pop("rubric"), store=SQLiteStore(path), **kw)
         assert err.value.code == "state_mismatch" and "start fresh" in (err.value.hint or "")
-    other = rank(items, "Which is shortest?", provider="mock", rounds=2, store=SQLiteStore(path), run_id="new")
+    other = rank(items, "Which is shortest?", judge="mock", rounds=2, store=SQLiteStore(path), run_id="new")
     assert other.fingerprint != first.fingerprint and len(other.comparisons) == len(first.comparisons)
 
 
@@ -188,8 +188,11 @@ def test_a_run_without_added_items_makes_exactly_its_planned_rounds(n, rounds):
             continue
         for c in action.pending:
             c.status, c.winner_item = "done", c.item_a
-    assert max(c.round for c in comps) == rounds
-    assert not behind([it.id for it in items], comps, cfg)
+    # A small set ends early once every pair is judged both ways (sp-m1d.47); otherwise every planned round runs.
+    assert len(comps) == planned_calls(n, cfg)
+    assert max(c.round for c in comps) == rounds or len(comps) == n * (n - 1)
+    assert all(c.round <= rounds for c in comps)
+    assert not behind([it.id for it in items], comps, cfg) or len(comps) == n * (n - 1)
 
 
 def test_an_added_item_is_judged_before_it_is_ranked(tmp_path):
@@ -198,9 +201,9 @@ def test_an_added_item_is_judged_before_it_is_ranked(tmp_path):
 
     items = corpus(10)
     path = tmp_path / "run.db"
-    first = rank(items, "Which is better?", provider=MockProvider(sharpness=12), rounds=4, store=SQLiteStore(path))
+    first = rank(items, "Which is better?", judge=MockProvider(sharpness=12), rounds=4, store=SQLiteStore(path))
     late = Item(id="late", text="Late document. [[q=0.999]]", title="Late")
-    again = rank(items + [late], "Which is better?", provider=MockProvider(sharpness=12), rounds=4,
+    again = rank(items + [late], "Which is better?", judge=MockProvider(sharpness=12), rounds=4,
                  store=SQLiteStore(path))
     games = [c for c in again.comparisons if "late" in (c.item_a, c.item_b) and c.status == "done"]
     assert len(games) >= 3 and len(again.comparisons) > len(first.comparisons)  # 11 items: 4 rounds, 3+ games each
@@ -222,7 +225,7 @@ def test_items_with_too_few_verdicts_get_the_widest_range():
     from supposing import summarize
 
     assert "2 items have too few verdicts to place yet." in summarize(res["leaderboard"], res["diagnostics"])
-    two = rank({"a": "[[q=0.9]] a", "b": "[[q=0.1]] b"}, "Better?", provider="mock", rounds=2)
+    two = rank({"a": "[[q=0.9]] a", "b": "[[q=0.1]] b"}, "Better?", judge="mock", rounds=2)
     assert "clearly" not in two.summary
 
 
@@ -232,9 +235,10 @@ def test_max_calls_stops_a_run_and_says_so():
     cfg = RankConfig(max_calls=5)
     assert planned_calls(20, cfg) == 5 and RankConfig.from_dict(cfg.to_dict()) == cfg
     docs = {"d%d" % i: "text %d [[q=0.%d]]" % (i, i) for i in range(10)}
-    r = rank(docs, "Better?", provider="mock", max_calls=5, concurrency=4)
+    r = rank(docs, "Better?", judge="mock", max_calls=5, concurrency=4)
     assert len([c for c in r.comparisons if c.status in ("done", "failed")]) == 5
-    assert r.note and "call cap: 5 of 5" in r.note
+    assert r.note and "call cap: 5 of 5" in r.note and r.stopped_by == "call_cap"
+    assert rank(docs, "Better?", judge="mock", rounds=2).stopped_by is None
 
 
 
@@ -245,8 +249,8 @@ def test_a_state_file_from_before_fingerprints_is_refused_with_its_own_message(t
     store.add("run", [Comparison(id="r1-p1-a", round=1, pair_id=1, item_a="doc00", item_b="doc01", status="done",
                                  winner_item="doc00")])  # no fingerprint, as 0.3.0 wrote them
     with pytest.raises(RunError) as err:
-        rank(corpus(4), "Q?", provider="mock", rounds=1, store=store)
-    assert err.value.code == "state_mismatch" and "0.3.0 or earlier" in str(err.value)
+        rank(corpus(4), "Q?", judge="mock", rounds=1, store=store)
+    assert err.value.code == "state_mismatch" and "start fresh" in (err.value.hint or "")
 
 
 def test_results_can_take_a_quick_sample_for_live_views():
@@ -258,4 +262,4 @@ def test_results_can_take_a_quick_sample_for_live_views():
         c.status, c.winner_item = "done", c.item_a
     quick, full = results(items, comps, quick=True), results(items, comps)
     assert 0 < quick["n_draws"] < full["n_draws"]
-    assert full["n_bootstrap"] == full["n_draws"]  # the count's name up to 0.4, kept for clients that read it
+    assert "n_bootstrap" not in full  # the 0.4 name is gone (sp-m1d.52)

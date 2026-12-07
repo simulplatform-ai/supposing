@@ -9,7 +9,7 @@ import tempfile
 import time
 from typing import Any
 
-from .base import Completion, ProviderError
+from .base import Completion, ProviderError, image_blocks, image_caption
 
 
 class ClaudeCLIProvider:
@@ -27,8 +27,8 @@ class ClaudeCLIProvider:
         self.model = model
         self._cwd = tempfile.mkdtemp(prefix="supposing-claude-")
 
-    def args(self, system: str) -> list[str]:
-        return [
+    def args(self, system: str, images: bool = False) -> list[str]:
+        args = [
             self.binary, "-p",
             "--model", self.model,
             "--output-format", "json",
@@ -38,20 +38,65 @@ class ClaudeCLIProvider:
             "--disable-slash-commands",
             "--no-session-persistence",
         ]
+        if images:
+            # Images need a structured message, which only the stream-json input format takes; stream-json input
+            # requires stream-json output, which requires --verbose.
+            args[args.index("--output-format") + 1] = "stream-json"
+            args += ["--input-format", "stream-json", "--verbose"]
+        return args
 
-    async def complete(self, system: str, user: str) -> Completion:
+    @staticmethod
+    def stdin_payload(user: str, images: Any = None) -> bytes:
+        """The prompt as plain text or, with images, as one stream-json user message with the images first."""
+        blocks = image_blocks(images)
+        if not blocks:
+            return user.encode()
+        content: list[dict[str, Any]] = []
+        for i, (media_type, data) in enumerate(blocks):
+            caption = image_caption(i, len(blocks))
+            if caption:
+                content.append({"type": "text", "text": caption})
+            content.append({"type": "image", "source": {"type": "base64", "media_type": media_type, "data": data}})
+        content.append({"type": "text", "text": user})
+        return (json.dumps({"type": "user", "message": {"role": "user", "content": content}}) + "\n").encode()
+
+    @staticmethod
+    def read_output(out: str, streamed: bool) -> dict[str, Any]:
+        """The result object: the whole output in json mode, the last ``result`` event in stream-json mode."""
+        if not streamed:
+            try:
+                data = json.loads(out or "{}")
+            except json.JSONDecodeError:
+                return {}
+            return data if isinstance(data, dict) else {}
+        result: dict[str, Any] = {}
+        for line in out.splitlines():
+            try:
+                event = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(event, dict) and event.get("type") == "result":
+                result = event
+        return result
+
+    async def complete(self, system: str, user: str, images: Any = None, max_tokens: int | None = None) -> Completion:
+        """One reply. ``max_tokens`` is accepted and not applied: the CLI has no per-reply cap, and a subscription
+        is not billed per token."""
+        streamed = bool(image_blocks(images))
+        args = self.args(system, streamed)
+        payload = self.stdin_payload(user, images)
         last_error = "unknown error"
         for attempt in range(3):
             started = time.monotonic()
             proc = await asyncio.create_subprocess_exec(
-                *self.args(system),
+                *args,
                 cwd=self._cwd,
                 stdin=asyncio.subprocess.PIPE,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
             )
             try:
-                out, err = await asyncio.wait_for(proc.communicate(user.encode()), timeout=self.timeout)
+                out, err = await asyncio.wait_for(proc.communicate(payload), timeout=self.timeout)
             except asyncio.TimeoutError:  # the builtin TimeoutError only from Python 3.11
                 await _stop(proc)
                 last_error = "claude CLI timed out after %d s" % self.timeout
@@ -59,10 +104,7 @@ class ClaudeCLIProvider:
             except asyncio.CancelledError:
                 await _stop(proc)
                 raise
-            try:
-                data: dict[str, Any] = json.loads(out.decode() or "{}")
-            except json.JSONDecodeError:
-                data = {}
+            data = self.read_output(out.decode(), streamed)
             if proc.returncode == 0 and data.get("result") and not data.get("is_error"):
                 usage = data.get("usage") or {}
                 prompt_tokens = sum(

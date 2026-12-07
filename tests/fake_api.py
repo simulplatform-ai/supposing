@@ -43,6 +43,9 @@ def _multipart_file(req: httpx.Request) -> str:
     return part.rsplit("\r\n--", 1)[0]
 
 
+MAX_LIMIT = 200  # the most rows one page of a list may ask for, as the API allows (a run's comparisons allow 1000)
+
+
 def _err(status: int, code: str, message: str, hint: str | None = None) -> httpx.Response:
     return httpx.Response(status, json={"code": code, "message": message, "hint": hint, "details": None})
 
@@ -85,6 +88,10 @@ class FakeAPI:
         self.balance = 2.0  # prepaid credit; runs on "our key" (any provider but mock) are billed at PRICE a call
         self.refuse_runs_for_credit = False  # answer POST /runs with 402 insufficient_credit, as the API's hold does
         self.events: bool | str = True  # serve GET /runs/{id}/events; False answers 404, "busy" 429
+        self.price = PRICE  # what a billed simulation's call costs
+        from fake_sim_api import FakeSim
+
+        self.sim = FakeSim(self)  # /v1/simulations, /v1/populations, /v1/images and /v1/chats
 
     def transport(self) -> httpx.MockTransport:
         return httpx.MockTransport(lambda req: self.handle(req))
@@ -105,9 +112,20 @@ class FakeAPI:
         if req.headers.get("authorization") != "Bearer " + KEY:
             return _err(401, "unauthorized", "Unknown or revoked API key.", "Create a key in Settings.")
         parts = req.url.path.strip("/").split("/")[1:]
+        if parts[-1:] != ["comparisons"] and int(req.url.params.get("limit") or 1) > MAX_LIMIT:  # as pages.Limit does
+            return _err(422, "invalid_request", "Invalid request: limit: Input should be less than or equal to %d"
+                        % MAX_LIMIT, "Fix the fields listed in details.")
         is_json = req.headers.get("content-type", "").startswith("application/json")
         body = json.loads(req.content) if req.content and is_json else None
         m = req.method
+        if parts and parts[0] == "populations":
+            return self.sim.populations_route(m, parts, body)
+        if parts and parts[0] == "simulations":
+            return self.sim.simulations_route(m, parts, body, req)
+        if parts and parts[0] == "images":
+            return self.sim.images_route(m, parts, req)
+        if parts and parts[0] == "chats":
+            return self.sim.chats_route(m, parts, body, req)
         if parts == ["me"]:
             return httpx.Response(200, json={"org_id": str(uuid.uuid4()), "org_name": "Test", "user_id": None,
                                              "email": None, "via": "api_key"})

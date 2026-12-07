@@ -124,6 +124,24 @@ def unreachable(base_url: str, exc: Exception) -> str:
     return "Could not connect to %s (%s).%s" % (base_url, type(exc).__name__, hint)
 
 
+def image_blocks(images: Any) -> list[tuple[str, str]]:
+    """``(media_type, base64 data)`` for each image a call carries: image objects or dicts with
+    ``media_type`` and ``data``."""
+    out = []
+    for im in images or ():
+        media_type = im.get("media_type") if isinstance(im, dict) else getattr(im, "media_type", None)
+        data = im.get("data") if isinstance(im, dict) else getattr(im, "data", None)
+        if not media_type or not data:
+            raise ProviderError("An image needs a media_type and base64 data.", retryable=False)
+        out.append((str(media_type), str(data)))
+    return out
+
+
+def image_caption(index: int, total: int) -> str | None:
+    """With several images, each is introduced so the model knows their order."""
+    return "Image %d of %d:" % (index + 1, total) if total > 1 else None
+
+
 @dataclass
 class Completion:
     """A model's reply, with usage when the provider reports it. ``cost_usd`` is None when unknown. ``cut_off`` is
@@ -137,6 +155,8 @@ class Completion:
     cut_off: bool = False
 
 
+# The built-in providers' complete() also takes images=[...] (each with media_type and base64 data, shown before
+# the user message) and max_tokens=; the hosted simulation engine passes them for image material.
 class Provider(Protocol):
     """A judge model. Implement ``complete`` (and ``close``, for cleanup) to plug in any model. Both may be
     plain functions or ``async``; a plain ``complete`` runs in a worker thread.

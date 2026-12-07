@@ -6,7 +6,9 @@ import argparse
 import json
 import math
 import os
+import shutil
 import sys
+import textwrap
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -15,7 +17,7 @@ from typing import NoReturn
 from .. import __version__
 from ..cloud import JUDGE_HELP, CloudError
 from ..rubric import Rubric
-from . import billing, cloud, local, telemetry
+from . import billing, cloud, local, sim, telemetry
 from .output import (
     AUTH,
     EXIT_CODES_HELP,
@@ -148,12 +150,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     parser = Parser(
         prog="supposing", formatter_class=argparse.RawDescriptionHelpFormatter,
-        description="Open-source document ranking with LLM judges and confidence intervals.",
+        usage="supposing [-h] [--version] command ...",
         epilog="quick start:\n  supposing rank ./docs --rubric \"Which is clearest?\" --judge mock\n"
-               "  supposing login\n  supposing run ./docs --rubric \"Which is clearest?\"\n\n" + EXIT_CODES_HELP
+               "  supposing login\n  supposing run ./docs --rubric \"Which is clearest?\"\n"
+               "  supposing ask 'Would you pay $9 a month for this?'\n\n" + EXIT_CODES_HELP
                + "\n\nquestions: ask on Discord, https://discord.gg/PJQGNPXCZ6")
     parser.add_argument("--version", action="version", version="supposing %s" % __version__)
-    sub = parser.add_subparsers(dest="command", required=True, metavar="command")
+    sub = parser.add_subparsers(dest="command", required=True, metavar="command", help=argparse.SUPPRESS)
 
     def add(name: str, handler: Handler, help: str, parent=sub) -> argparse.ArgumentParser:
         p = parent.add_parser(name, help=help, description=help, parents=[common])
@@ -259,7 +262,37 @@ def build_parser() -> argparse.ArgumentParser:
     r = add("mcp", _mcp, "serve the MCP tools over stdio for a local coding agent (needs supposing[mcp])")
     r.add_argument("--local", action="store_true", help="rank with the engine on this machine even if logged in")
     r.add_argument("mcp_args", nargs=argparse.REMAINDER, help=argparse.SUPPRESS)
+    sim.add_commands(add)  # the simulation platform's commands (cli/sim.py)
+    parser.description = command_list({a.dest: a.help or "" for a in sub._choices_actions})
     return parser
+
+
+INTRO = ("Two tools in one command: rank documents with LLM judges and confidence intervals (open source, on this "
+         "machine or in the cloud), and simulate how people respond (on the hosted simulation API).")
+# The top-level help lists the commands by what they are for (`supposing --help`).
+COMMAND_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("rank documents (here with your own model, or in the cloud with an API key)",
+     ("rank", "run", "datasets", "runs", "results", "comparisons", "samples", "models", "pricing")),
+    ("simulate people (on the hosted API, with an API key: supposing login)",
+     ("ask", "survey", "variants", "react", "experiment", "market", "populations", "sim", "chats")),
+    ("account and tools", ("login", "logout", "whoami", "billing", "usage", "mcp", "telemetry")),
+)
+
+
+def command_list(helps: dict[str, str]) -> str:
+    """The commands in their groups, each with its help, wrapped to the terminal as argparse wraps the rest."""
+    width = max(60, min(shutil.get_terminal_size().columns - 2, 118))
+    pad = max(len(n) for n in helps) + 4
+    left = dict(helps)
+    out = [*textwrap.wrap(INTRO, width=width), ""]
+    for title, names in COMMAND_GROUPS:
+        out.append(title + ":")
+        for name in [n for n in names if n in left] + ([n for n in left if not any(n in g for _, g in COMMAND_GROUPS)]
+                                                        if title == COMMAND_GROUPS[-1][0] else []):
+            out += textwrap.wrap(left.pop(name), width=width, initial_indent=("  %-*s" % (pad - 2, name)),
+                                 subsequent_indent=" " * pad) or ["  " + name]
+        out.append("")
+    return "\n".join(out).rstrip()
 
 
 def _telemetry(args: argparse.Namespace) -> int:

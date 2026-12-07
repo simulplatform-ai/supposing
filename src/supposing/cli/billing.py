@@ -136,7 +136,7 @@ def portal(args: argparse.Namespace) -> int:
     """Receipts, payment details and the Subscription are account settings: a signed-in person manages them in the
     web app, never an API key (sp-m1d.12). This prints the link to that page."""
     with _client(args) as sp:
-        url = sp.billing.get().topup_url or "https://app.supposing.app/billing"
+        url = sp.billing.get().topup_url or "https://rank.supposing.app/app/billing"
     if args.json:
         emit_json({"url": url})
     else:

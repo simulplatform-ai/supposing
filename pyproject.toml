@@ -1,13 +1,13 @@
 [project]
 name = "supposing"
-version = "0.7.0"
-description = "Open-source document ranking with LLM judges and confidence intervals."
+version = "0.8.0"
+description = "Open-source document ranking with LLM judges and confidence intervals, and the clients of the hosted Supposing simulation API."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 authors = [{ name = "The Supposing Authors" }]
 requires-python = ">=3.9"
-keywords = ["document-ranking", "ranking", "llm", "llm-as-a-judge", "llm-judge", "llm-ranking", "pairwise-comparison", "bradley-terry", "elo", "rubric", "confidence-intervals", "evaluation", "mcp", "mcp-server"]
+keywords = ["document-ranking", "ranking", "llm", "llm-as-a-judge", "llm-judge", "llm-ranking", "pairwise-comparison", "bradley-terry", "elo", "rubric", "confidence-intervals", "evaluation", "mcp", "mcp-server", "user-simulation", "synthetic-users", "survey-simulation", "market-research"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Developers",
@@ -35,11 +35,12 @@ dependencies = [
 
 [project.urls]
 Homepage = "https://supposing.app"
-Documentation = "https://app.supposing.app/docs/"
+Documentation = "https://rank.supposing.app/docs/"
+"Simulation docs" = "https://supposing.app/docs/"
 Source = "https://github.com/simulplatform-ai/supposing"
 Changelog = "https://github.com/simulplatform-ai/supposing/blob/main/CHANGELOG.md"
 Issues = "https://github.com/simulplatform-ai/supposing/issues"
-"For agents" = "https://app.supposing.app/llms.txt"
+"For agents" = "https://rank.supposing.app/docs/llms.txt"
 
 [project.optional-dependencies]
 mcp = ["mcp>=2.3; python_version >= '3.10'"]  # `supposing mcp`: the stdio MCP server; the mcp SDK needs Python 3.10

@@ -115,21 +115,24 @@ def print_comparisons(rows: list[dict[str, Any]]) -> None:
             print("  error: %s" % c["error"])
 
 
-def confirm(args: argparse.Namespace, estimate_line: str, free: bool, rerun_hint: str) -> None:
-    """Show the estimate, then ask before anything is spent. Free runs and --yes go straight ahead."""
+def confirm(args: argparse.Namespace, estimate_line: str, free: bool, rerun_hint: str, what: str = "run",
+            verb: str = "start") -> None:
+    """Show the estimate, then ask before anything is spent. Free runs and --yes go straight ahead. ``verb`` is what
+    the yes does: start (a run or a simulation) or send (a chat message)."""
     if not args.json:
         info("Estimate: %s" % estimate_line)
     if args.yes or free:
         return
     if not sys.stdin.isatty() or args.json:
-        raise CliError("This run would spend money: %s." % estimate_line, code="confirmation_required",
-                       exit_code=NEEDS_CONFIRMATION, hint="Rerun with --yes to start it. %s" % rerun_hint)
+        raise CliError("This %s would spend money: %s." % (what, estimate_line), code="confirmation_required",
+                       exit_code=NEEDS_CONFIRMATION, hint=("Rerun with --yes to %s it. %s" % (verb, rerun_hint)).strip())
     try:
-        answer = input("Start it? [y/N] ")
+        answer = input("%s it? [y/N] " % verb.capitalize())
     except EOFError:
         answer = ""
     if answer.strip().lower() not in ("y", "yes"):
-        raise CliError("Not started.", code="not_confirmed", exit_code=NEEDS_CONFIRMATION, hint=None)
+        raise CliError("Not sent." if verb == "send" else "Not started.", code="not_confirmed",
+                       exit_code=NEEDS_CONFIRMATION, hint=None)
 
 
 def result_document(run: dict[str, Any], estimate: dict[str, Any] | None, results: dict[str, Any] | None,

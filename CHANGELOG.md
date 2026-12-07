@@ -1,8 +1,51 @@
 # Changelog
 
+## 0.8.0 (2026-12-06)
+
+This release adds simulations: the package becomes the client of Supposing's hosted simulation API, from the command line, Python and MCP. Ranking is unchanged. The engine, its Python API, saved runs and the cloud commands behave as in 0.7.0, and nothing written for 0.7.0 needs changing.
+
+### For ranking users
+
+- **Nothing to change.** Rankings, the judge's prompt and its fingerprint, saved runs and the cloud client are as in 0.7.0. Upgrade with `uv tool upgrade supposing`, `uv add -U supposing` in a project, or `uvx supposing@0.8.0`.
+- **New addresses.** The ranking docs are at [rank.supposing.app/docs](https://rank.supposing.app/docs/) and the web app at [rank.supposing.app/app](https://rank.supposing.app/app/). The package's links follow them: its metadata, the telemetry notice, and the page `supposing billing topup` falls back to. supposing.app is now the simulation site.
+- **`supposing --help` groups the commands by what they are for**: rank documents, simulate people, and account and tools.
+- **`supposing mcp` and the Claude Code plugin list the simulation tools** beside the six ranking tools. Without an API key, each simulation tool says how to get one. Ranking without a key works as before.
+- **Telemetry names the simulation commands** (`ask`, `survey`, `sim_run` and the rest) where it counted them as `other`. Nothing else it sends changes: [every field and value](https://rank.supposing.app/docs/telemetry/).
+- **The built-in providers' `complete()` takes `images=` and `max_tokens=`**, both optional keywords, which the hosted simulation engine uses. A `Provider` of your own needs neither.
+
+### Simulations (new)
+
+Simulations run on the hosted API, so they need an API key (`supposing login`, or `SUPPOSING_API_KEY`) and are paid from your workspace's prepaid credit. Every command and tool that spends shows its estimate first. The simulation engine is not open source and is not in this package. [Simulation docs](https://supposing.app/docs/).
+
+- **Ask is a chat.** `supposing ask "Would you pay $9 a month for this?"` sends a message to a population, and four people of every segment answer in their own words. On a yes/no question each segment's lean is drawn beside everyone's. `--chat <id>` asks the same people a follow-up, and `supposing chats list|get|delete` reads chats back.
+- **Commands.** `supposing survey`, `variants`, `react`, `experiment` and `market` each run one type of simulation on a population. Each prints the result's sentence, the table by segment, the cautions and some quotes. `survey -q "..." -o Yes No` asks one question, without a questionnaire file. `variants` takes image files too (an ad's creative), alone or with its words: `"ad.png | Flat tyre? Fixed by tonight"`. `react` takes text, files, web addresses (fetched on your machine) and image files (uploaded). Their flags:
+  - `--estimate` shows the calls and the cost, and starts nothing.
+  - Without `-y`, the command asks before it spends.
+  - `--max-cost` caps the spend.
+  - `--json` prints the API's result.
+  - `--with-calls` adds every model call and its reply.
+- **Populations and simulations.**
+  - `supposing populations list|get|create|delete|generate` works with the starter library and your own populations.
+  - `supposing sim run|estimate|get|list|calls|cancel|types` runs any type from its JSON spec, and reads back the simulations in your workspace, with every call behind them.
+  - Exit codes are the same as ranking's: 3 no key, 4 not found, 5 refused, 7 needs confirmation, 8 needs credit.
+- **Python.** `supposing.cloud.Client` and `AsyncClient` gain four attributes:
+  - `simulations`: `run`, `estimate`, `create`, `wait`, `get`, `result`, `list`, `calls`, `all_calls`, `cancel`, `delete`, `anchors`, `outcome` and `types`.
+  - `chats`: `create`, `estimate`, `send`, `message`, `get`, `list` and `delete`.
+  - `populations`: `library`, `list`, `get`, `create`, `update` and `delete`.
+  - `images`: `upload` and `get`. An image given inline in a spec, as `{"media_type", "data"}`, is uploaded before the spec is sent, once per client.
+
+  `described(description, segments)` builds a population from words. Errors are `CloudError`, with the API's code and hint.
+- **MCP.** Twelve simulation tools, on `supposing mcp` and on the hosted server at `https://api.supposing.app/mcp`:
+  - `list_populations` and `create_population`;
+  - `ask_population`, `run_survey`, `test_variants`, `get_reactions` and `run_experiment`;
+  - `estimate_simulation` and `run_simulation`;
+  - `list_simulations`, `get_simulation` and `cancel_simulation`.
+
+  `ask_population` is the chat: pass the `chat_id` it returns to ask the same people more. `run_survey` takes one question or several, each with an optional anchor. Each spending tool takes `max_cost_usd` and `estimate_only`, and returns the estimate instead of starting when the most it could cost is above the cap (default $1).
+
 ## 0.7.0 (2026-12-01)
 
-This release changes the Python API, the judge's prompt and every hosted shape. The hosted service's API changed on 2026-11-30 and 2026-12-01 ([API changelog](https://app.supposing.app/docs/api-changelog/)): `supposing run`, the other cloud commands, `supposing.cloud` and `supposing mcp` signed in need 0.7.0 to talk to it. Local ranking is unaffected by the service, but see the upgrade notes for the Python API and saved runs.
+This release changes the Python API, the judge's prompt and every hosted shape. The hosted service's API changed on 2026-11-30 and 2026-12-01 ([API changelog](https://rank.supposing.app/docs/api-changelog/)): `supposing run`, the other cloud commands, `supposing.cloud` and `supposing mcp` signed in need 0.7.0 to talk to it. Local ranking is unaffected by the service, but see the upgrade notes for the Python API and saved runs.
 
 ### Upgrading from 0.6
 
@@ -35,7 +78,7 @@ Upgrade with `uv tool upgrade supposing`, `uv add -U supposing` in a project, or
 - **The judge's prompt changed, so its fingerprint did.** `PROMPT_LAYOUT` is 2 and `SYSTEM_PROMPT` has the new rules: saved runs made with earlier versions are refused with `state_mismatch` (start them afresh), and rankings made before and after are not comparable. Each call reads about 950 more bytes of instructions plus the rubric a second time; the hosted service's estimate, hold and per-call price count both (measured from the engine's own message). `build_prompt` and `judge_pair` take `nonce=` to fix the code in a test; leave it unset otherwise. The mock judge leaves the code out of its seed, so its verdicts stay reproducible.
 - **A saved run knows its judge's settings.** The run fingerprint now includes the provider's `base_url`, `temperature`, `max_tokens` and `extra_body`, so resuming against another endpoint or sampling setting with the same model name is refused (`state_mismatch`) instead of mixing verdicts; lambdas are told apart by their code. Saved runs from earlier versions with a model provider no longer resume: start them afresh.
 - **A rule-based `Provider` that finds the texts by the old tags breaks.** `<text_a>`, `<text_b>` and `<criteria>` are now `<text_a_CODE>` and so on, with a new code every call. Read the blocks with `supposing.read_prompt(user)` instead of a regular expression (`examples/custom_judge.py` shows it).
-- **Cloud runs follow the API of 2026-12-01** ([API changelog](https://app.supposing.app/docs/api-changelog/)). `supposing.cloud.Run.error` is a `RunFailure` (`code`, `message`) instead of a string, `Run.error_code` and `Run.note` are gone, and `Run.status_message` says the run's state in words. `run --json`, `runs get --json` and `rank --json` print `run.status_message` (was `run.note`) and, for a failed cloud run, `run.error` as `{code, message}`. The `http_<status>` failure codes are now `provider_busy`, `provider_outage`, `provider_refused`, `provider_out_of_credit` and `provider_error`. The MCP tools' `get_run` says the code too.
+- **Cloud runs follow the API of 2026-12-01** ([API changelog](https://rank.supposing.app/docs/api-changelog/)). `supposing.cloud.Run.error` is a `RunFailure` (`code`, `message`) instead of a string, `Run.error_code` and `Run.note` are gone, and `Run.status_message` says the run's state in words. `run --json`, `runs get --json` and `rank --json` print `run.status_message` (was `run.note`) and, for a failed cloud run, `run.error` as `{code, message}`. The `http_<status>` failure codes are now `provider_busy`, `provider_outage`, `provider_refused`, `provider_out_of_credit` and `provider_error`. The MCP tools' `get_run` says the code too.
 - **Estimates follow the API of 2026-12-01.** `supposing.cloud.Estimate` has `calls_max`, `calls_min`, `cost_usd` (a `Cost`: `expected`, `max`, `min`, `per_call`), `held_usd`, `seconds`, `prices` (a `Prices`), `can_start` and `blockers` (a list of `Blocker`: `code`, `message`, `hint`), in place of `min_calls`, `max_calls`, `est_cost_usd`, `est_cost_usd_min`, `est_cost_usd_expected`, `est_seconds`, `usd_per_mtok_*`, `est_usd_per_comparison`, `pricing` and `prices_fixed`. The JSON of `rank --json`, `run --json` and `--dry-run` prints the estimate the same way (`estimate.calls.max`, `estimate.cost_usd.max`). `run` refuses before starting anything the estimate says can't start, with the API's own code and hint; `supposing models` reads the options' `prices` and `cost_usd`. The wording stays "about $X, at most $Y held from credit".
 - **`Dataset.items` is gone**: the API no longer sends a dataset's items with it. `sp.datasets.items(id)` pages them and `sp.datasets.iter_items(id)` reads them all; `supposing datasets get` lists them as before (and `--json` adds them as `items`).
 - **`Run.progress` is gone**: `Run.calls` (a `Calls`: `total`, `done`, `failed`, `running`, `pending`), `Run.round` and `Run.cost_usd` replace it, as in the API; `supposing.cloud.Progress` is now `Calls`. The JSON of `rank --json`, `run --json` and the MCP tools prints `run.calls`, `run.round` and `run.cost_usd` instead of `run.progress`.
@@ -136,9 +179,9 @@ The package itself is unchanged; this release changes the Claude Code plugin.
 
 The package itself is unchanged; these are additions to the repository: two examples, a GitHub Action and a plugin change.
 
-- **Rank from promptfoo.** `examples/promptfoo/` is a grader for promptfoo's `select-best` assertion: it compares the outputs of each test case in pairs and passes the top-ranked one, and prints every output's range of places to promptfoo's log. It runs free and offline with `judge: mock`; guide at https://app.supposing.app/docs/guides/promptfoo/.
-- **Rank from Inspect.** `examples/inspect/` is an Inspect scorer, `pairwise_rank`, that ranks each sample's output among its reference answers in pairs and scores the share of references it ranks above, with the ranking and each text's range of places in the explanation. The judge is a Supposing judge or the Inspect model bound to the `grader` role. Guide at https://app.supposing.app/docs/guides/inspect/.
-- **Rank in CI with a GitHub Action.** `action/` is a composite action, `uses: simulplatform-ai/supposing/action@v0.6.4`, that runs `supposing rank` on a folder or a file of model outputs and writes the ranking, with each item's range of places, to the job summary; outputs `top`, `summary` and `result`. A version tag installs the engine of the same version. Guide at https://app.supposing.app/docs/guides/github-action/.
+- **Rank from promptfoo.** `examples/promptfoo/` is a grader for promptfoo's `select-best` assertion: it compares the outputs of each test case in pairs and passes the top-ranked one, and prints every output's range of places to promptfoo's log. It runs free and offline with `judge: mock`; guide at https://rank.supposing.app/docs/guides/promptfoo/.
+- **Rank from Inspect.** `examples/inspect/` is an Inspect scorer, `pairwise_rank`, that ranks each sample's output among its reference answers in pairs and scores the share of references it ranks above, with the ranking and each text's range of places in the explanation. The judge is a Supposing judge or the Inspect model bound to the `grader` role. Guide at https://rank.supposing.app/docs/guides/inspect/.
+- **Rank in CI with a GitHub Action.** `action/` is a composite action, `uses: simulplatform-ai/supposing/action@v0.6.4`, that runs `supposing rank` on a folder or a file of model outputs and writes the ranking, with each item's range of places, to the job summary; outputs `top`, `summary` and `result`. A version tag installs the engine of the same version. Guide at https://rank.supposing.app/docs/guides/github-action/.
 
 ### Changed
 
@@ -261,7 +304,7 @@ The package itself is unchanged; these are additions to the repository: two exam
 
 ### New
 
-- **Anonymous usage statistics from the command line, on by default, easy to turn off.** After each `supposing` command, one small event goes to Supposing. It says which command ran, whether it worked, roughly how long it took and how many items it had, which kind of judge it used, and the package, Python and OS versions, with a random id made on your machine. It never contains your texts, titles, file names, paths, rubric, model output, keys, custom model names, hostnames or command-line arguments. The first time, the command prints a short notice and sends nothing. Turn it off with `supposing telemetry off`, `SUPPOSING_TELEMETRY=0` or `DO_NOT_TRACK=1`; it is also off in CI, under pytest, and when output is piped before you have seen the notice. `supposing telemetry status` shows the id and exactly what the last event contained. Using `supposing` as a library, and the MCP server, never send anything. Details: https://app.supposing.app/docs/telemetry/. The exact fields are in `supposing.cli.telemetry_schema`.
+- **Anonymous usage statistics from the command line, on by default, easy to turn off.** After each `supposing` command, one small event goes to Supposing. It says which command ran, whether it worked, roughly how long it took and how many items it had, which kind of judge it used, and the package, Python and OS versions, with a random id made on your machine. It never contains your texts, titles, file names, paths, rubric, model output, keys, custom model names, hostnames or command-line arguments. The first time, the command prints a short notice and sends nothing. Turn it off with `supposing telemetry off`, `SUPPOSING_TELEMETRY=0` or `DO_NOT_TRACK=1`; it is also off in CI, under pytest, and when output is piped before you have seen the notice. `supposing telemetry status` shows the id and exactly what the last event contained. Using `supposing` as a library, and the MCP server, never send anything. Details: https://rank.supposing.app/docs/telemetry/. The exact fields are in `supposing.cli.telemetry_schema`.
 - `display_groups(..., live=True)` and `results(..., live=True)` label the groups of a run still going: "1st so far" (or "Top 2 so far"), "Close behind" and one "Still sorting" group for everything below; for top-N runs "2 in the top 5 so far", "Close behind", "Still sorting". The group shape is unchanged.
 - `examples/backtest_ukpconvarg/`: a pre-registered back-test against crowd convincingness judgements on 140 arguments (UKPConvArg1, CC BY 4.0), with its recorded verdicts.
 - `examples/backtest_ellipse/`: the essay benchmark (100 ELLIPSE essays, two trained raters), reproducible from the public engine; the recorded verdicts replay with no judge calls. `examples/backtest_persuade/`: the same design on 100 PERSUADE 2.0 essays, with its recorded verdicts.

@@ -38,6 +38,24 @@ from .models import (
 )
 from .records import RecordsError, read_records
 
+# Simulations, populations, images and chats (client.simulations, .populations, .images, .chats): out of __all__,
+# which is what ranking's library reference documents; the simulation docs (supposing.app/docs) document these.
+from .sim import (  # noqa: F401
+    Chat,
+    ChatEstimate,
+    ChatLean,
+    ChatMessage,
+    ChatPerson,
+    ChatReply,
+    Simulation,
+    SimulationCall,
+    SimulationEstimate,
+    StoredPopulation,
+    UploadedImage,
+    described,
+    simulation_body,
+)
+
 __all__ = [
     "DEFAULT_API_URL", "DEFAULT_JUDGE", "JUDGE_HELP", "LEVELS", "JudgeError", "api_judge", "parse_judge",
     "AsyncClient", "Billing", "Blocker", "Calls", "Checkout", "Cost", "Prices", "LedgerEntry", "Pricing", "Client", "CloudError", "Comparison", "Dataset", "Estimate", "Item",

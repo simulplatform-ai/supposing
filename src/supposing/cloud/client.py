@@ -510,6 +510,17 @@ class Client(_Base):
         self.items = Items(self)
         self.runs = Runs(self)
         self.billing = BillingApi(self)
+        from .sim import (  # here, not at the top: sim.py builds its requests with _Call
+            Chats,
+            Images,
+            Populations,
+            Simulations,
+        )
+
+        self.populations = Populations(self)
+        self.simulations = Simulations(self)
+        self.images = Images(self)
+        self.chats = Chats(self)
 
     def send(self, call: _Call[T]) -> T:
         if call.auth and "Authorization" not in self._headers:
@@ -588,6 +599,12 @@ class AsyncClient(_Base):
         self.items = AsyncItems(self)
         self.runs = AsyncRuns(self)
         self.billing = AsyncBillingApi(self)
+        from .sim import AsyncChats, AsyncImages, AsyncPopulations, AsyncSimulations
+
+        self.populations = AsyncPopulations(self)
+        self.simulations = AsyncSimulations(self)
+        self.images = AsyncImages(self)
+        self.chats = AsyncChats(self)
 
     async def send(self, call: _Call[T]) -> T:
         if call.auth and "Authorization" not in self._headers:

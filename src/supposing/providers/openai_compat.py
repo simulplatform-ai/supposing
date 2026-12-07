@@ -7,7 +7,18 @@ from typing import Any
 
 import httpx
 
-from .base import Completion, Pace, ProviderError, backoff, is_local, retry_after, status_error, unreachable
+from .base import (
+    Completion,
+    Pace,
+    ProviderError,
+    backoff,
+    image_blocks,
+    image_caption,
+    is_local,
+    retry_after,
+    status_error,
+    unreachable,
+)
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1"
 CONNECT_TIMEOUT = 5.0  # seconds to open a connection before giving up on the endpoint
@@ -59,11 +70,23 @@ class OpenAICompatProvider:
             base_url=base_url, headers=all_headers, timeout=httpx.Timeout(300, connect=CONNECT_TIMEOUT)
         )
 
-    async def complete(self, system: str, user: str) -> Completion:
+    async def complete(self, system: str, user: str, images: Any = None, max_tokens: int | None = None) -> Completion:
+        """One reply. ``max_tokens`` caps this reply instead of the provider's own cap; a provider set to reason
+        (``reasoning`` in OpenRouter's body) keeps at least its own cap, because thinking counts toward it."""
+        content: Any = user
+        blocks = image_blocks(images)
+        if blocks:
+            content = []
+            for i, (media_type, data) in enumerate(blocks):
+                caption = image_caption(i, len(blocks))
+                if caption:
+                    content.append({"type": "text", "text": caption})
+                content.append({"type": "image_url", "image_url": {"url": "data:%s;base64,%s" % (media_type, data)}})
+            content.append({"type": "text", "text": user})
         body: dict[str, Any] = {
             "model": self.model,
-            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-            "max_tokens": self.max_tokens,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": content}],
+            "max_tokens": self._cap(max_tokens),
             **self.extra_body,
         }
         if self.temperature is not None:
@@ -99,6 +122,11 @@ class OpenAICompatProvider:
             if attempt + 1 < self.max_attempts and wait is None:
                 await asyncio.sleep(backoff(attempt))
         raise ProviderError(last_error)
+
+    def _cap(self, max_tokens: int | None) -> int:
+        if max_tokens is None:
+            return self.max_tokens
+        return max(int(max_tokens), self.max_tokens) if "reasoning" in self.extra_body else int(max_tokens)
 
     @staticmethod
     def _read(response: httpx.Response, started: float) -> Completion | str:

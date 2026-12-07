@@ -4,14 +4,18 @@ Needs the optional extra: ``uvx --python 3.12 'supposing[mcp]' mcp``, or keep it
 ``uv tool install --python 3.12 'supposing[mcp]'``. (``--python 3.12`` lets uv fetch a Python new enough when
 the only one on the machine is older.)
 
-It offers the same tools as the hosted server at https://api.supposing.app/mcp, with the same arguments
-and result shapes. Where the work happens depends on credentials:
+It offers the same tools as the hosted server at https://api.supposing.app/mcp, with the same arguments and
+result shapes: ranking, and the simulation tools (``supposing.mcp_sim``). Where ranking happens depends on
+credentials:
 
 - **cloud**, when an API key is found (``SUPPOSING_API_KEY`` or ``supposing login``): runs go to the Supposing
   API through ``supposing.cloud``, so they show up in the web app and survive restarts.
 - **local**, otherwise: the engine ranks in this process with your own judge (an OpenRouter key in
   ``OPENROUTER_API_KEY``, the ``claude`` CLI login, or the free ``mock`` judge). Local runs live as long as the
   server process.
+
+Simulations always run on the Supposing API, so they need the API key; without one each simulation tool says how to
+get it.
 
 Claude Code: ``claude mcp add supposing -- supposing mcp``.
 """
@@ -41,6 +45,7 @@ from pydantic import BaseModel, Field
 from . import __version__, present, samples
 from . import ranking as rk
 from .cloud import JUDGE_HELP, AsyncClient, CloudError, JudgeError, parse_judge, read_folder, resolve
+from .mcp_sim import SIM_INSTRUCTIONS, CloudSimBackend, NoKeySimBackend, SimBackend, register_sim_tools
 from .providers import ProviderError, make_provider
 from .report import shortfalls, summarize
 from .runner import RunError, run_ranking
@@ -439,9 +444,25 @@ def hints(title: str, base: ToolAnnotations) -> ToolAnnotations:
     return base.model_copy(update={"title": title})
 
 
-def build_server(backend: Backend) -> MCPServer:
-    mcp = MCPServer("supposing", title="Supposing", version=__version__, instructions=INSTRUCTIONS + (
-        "\n\nThis server runs in %s mode." % backend.mode), website_url="https://supposing.app", subscriptions=False)
+def default_sim_backend(backend: Backend) -> SimBackend:
+    """Simulations always run on the hosted API: the ranking backend's client when it has one, else a client for
+    the saved key (ranking on this machine with --local), else tools that say how to get a key."""
+    if isinstance(backend, CloudBackend):
+        return CloudSimBackend(backend.c)
+    creds = resolve()
+    if creds.api_key:
+        return CloudSimBackend(AsyncClient(creds.api_key, creds.api_url, source="mcp"))
+    return NoKeySimBackend()
+
+
+def build_server(backend: Backend, sim_backend: SimBackend | None = None) -> MCPServer:
+    """The ranking tools on ``backend`` (the cloud, or this machine), and the simulation tools on ``sim_backend``
+    (by default ``default_sim_backend``: the hosted API)."""
+    if sim_backend is None:
+        sim_backend = default_sim_backend(backend)
+    mcp = MCPServer("supposing", title="Supposing", version=__version__, instructions=INSTRUCTIONS + SIM_INSTRUCTIONS
+                    + ("\n\nThis server runs in %s mode." % backend.mode), website_url="https://supposing.app",
+                    subscriptions=False)
 
     async def call(aw: Awaitable[T]) -> T:
         try:
@@ -643,6 +664,7 @@ def build_server(backend: Backend) -> MCPServer:
             text += ' Top option: "%s" (rank %d-%d of %d).' % (top["title"], top["rank_lo"], top["rank_hi"], n)
         return result(res["summary"], data, text)
 
+    register_sim_tools(mcp, sim_backend)
     return mcp
 
 

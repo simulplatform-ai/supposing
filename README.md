@@ -2,9 +2,9 @@
 
 <!-- mcp-name: app.supposing/supposing -->
 
-Open-source document ranking with LLM judges and confidence intervals.
+Open-source document ranking with LLM judges and confidence intervals, and the clients of the hosted Supposing simulation API.
 
-Supposing ranks documents with LLM judges: a model compares them two at a time against a rubric you write in plain words, and you get a ranking with a confidence interval on every place. It is an open-source Python library and command line, with a hosted app, API and MCP server for coding agents.
+Supposing ranks documents with LLM judges: a model compares them two at a time against a rubric you write in plain words, and you get a ranking with a confidence interval on every place. It is an open-source Python library and command line, with a hosted app, API and MCP server for coding agents. The same package [simulates how people respond](#simulate-how-people-respond) on the hosted API.
 
 Try it now, with no key and no account:
 
@@ -42,11 +42,28 @@ Twelve built-in stories. **could be** is the range of places each story holds wi
 
 Rank your own: `uvx supposing rank ./folder --rubric "..."` on a folder of `.md`, `.txt` or `.html` files, or a JSONL or CSV file. The default judge runs on OpenRouter (`OPENROUTER_API_KEY`); `--judge claude_cli` uses your Claude subscription, and `--judge mock` is free and fake, for trying things. `--dry-run` shows the calls first. To keep the command, `uv tool install supposing`; from Python code, `uv add supposing` (below). To upgrade: `uvx supposing@latest`, `uv tool upgrade supposing` or `uv add -U supposing`.
 
-**Coding agents:** read [llms.txt](https://app.supposing.app/llms.txt). To give an agent the tools, connect the hosted MCP server at `https://api.supposing.app/mcp` ([how](https://app.supposing.app/docs/connect/)), or run it locally with `uvx --python 3.12 "supposing[mcp]" mcp`.
+**Coding agents:** read [llms.txt][llms]. To give an agent the tools, connect the hosted MCP server at `https://api.supposing.app/mcp` ([how][connect]), or run it locally with `uvx --python 3.12 "supposing[mcp]" mcp`.
 
-**Telemetry:** the command line (from 0.3.0) sends one event per command, with a random install id and no personal data: the command, its outcome and duration, the item count as a range, and the judge kind. Never your texts, rubric, file names or keys. The Python library and the MCP server send nothing, and it is off in CI. Turn it off with `SUPPOSING_TELEMETRY=0` or `supposing telemetry off`. [Every field it sends](https://app.supposing.app/docs/telemetry/).
+[llms]: https://rank.supposing.app/docs/llms.txt
+[connect]: https://rank.supposing.app/docs/connect/
 
-[Documentation](https://app.supposing.app/docs/) · [Developers](https://supposing.app/developers) · [Supposing Cloud](https://app.supposing.app) · [Discord](https://discord.gg/PJQGNPXCZ6)
+**Telemetry:** the command line (from 0.3.0) sends one event per command, with a random install id and no personal data: the command, its outcome and duration, the item count as a range, and the judge kind. Never your texts, rubric, file names or keys. The Python library and the MCP server send nothing, and it is off in CI. Turn it off with `SUPPOSING_TELEMETRY=0` or `supposing telemetry off`. [Every field it sends][telemetry].
+
+[telemetry]: https://rank.supposing.app/docs/telemetry/
+
+[Documentation](https://rank.supposing.app/docs/) · [Developers](https://rank.supposing.app/developers) · [Use cases](https://rank.supposing.app/use-cases) · [Supposing Cloud](https://rank.supposing.app/app/) · [Discord](https://discord.gg/PJQGNPXCZ6)
+
+## Simulate how people respond
+
+Ask a population a question, and four people of every segment answer in their own words: a chat you can follow up in. For numbers, a survey gives the share choosing each answer in every segment, beside the answer of the population asked as one group. Variants, Reactions, Experiment and Market work the same way. Simulations run on Supposing's hosted API: these commands are its clients, and the simulation engine is not part of this open-source package. They need an API key and are paid from prepaid credit, and each shows its estimate before it spends.
+
+```sh
+uvx supposing login
+uvx supposing ask "Would you try a meal-kit subscription?"
+uvx supposing survey -q "Would you try a meal-kit subscription?" -o Yes No
+```
+
+From Python, `Client().chats` and `Client().simulations.run({...})` in `supposing.cloud`. From an agent, the simulation tools are in `supposing mcp` and the hosted MCP server. [Simulation docs](https://supposing.app/docs/) · [Quickstart](https://supposing.app/docs/quickstart)
 
 ## Try it in a minute, with no API key
 
@@ -90,7 +107,9 @@ The mock judge is noisy on purpose, and the judge checks on the last line say so
 
 No documents to hand? `supposing.samples` has two datasets to try: `samples.items("stories")` (twelve short pieces) and `samples.items("grants")` (thirty invented applications to a small community fund, from vague to well evidenced), each with a suggested rubric in `samples.load(id)["rubric"]`.
 
-More in [`examples/`](https://github.com/simulplatform-ai/supposing/tree/main/examples): resuming a run, driving it step by step, and writing your own judge. Each one runs with `uv run examples/<name>.py` and no key.
+More in [`examples/`][examples]: resuming a run, driving it step by step, and writing your own judge. Each one runs with `uv run examples/<name>.py` and no key.
+
+[examples]: https://github.com/simulplatform-ai/supposing/tree/main/examples
 
 Questions? Ask in the [Discord](https://discord.gg/PJQGNPXCZ6).
 
@@ -105,7 +124,7 @@ Claude Code, as a plugin: the MCP server on your machine, plus skills for rankin
 
 Or the MCP server alone: `claude mcp add supposing -- uvx --python 3.12 'supposing[mcp]' mcp`. In Cursor or VS Code, one click: [Add to Cursor](https://cursor.com/en/install-mcp?name=supposing&config=eyJjb21tYW5kIjoidXZ4IiwiYXJncyI6WyItLXB5dGhvbiIsIjMuMTIiLCJzdXBwb3NpbmdbbWNwXSIsIm1jcCJdfQ%3D%3D) · [Install in VS Code](https://vscode.dev/redirect?url=vscode%3Amcp%2Finstall%3F%257B%2522name%2522%253A%2522supposing%2522%252C%2522command%2522%253A%2522uvx%2522%252C%2522args%2522%253A%255B%2522--python%2522%252C%25223.12%2522%252C%2522supposing%255Bmcp%255D%2522%252C%2522mcp%2522%255D%257D). All of these need [uv](https://docs.astral.sh/uv/). With no saved key the server ranks locally, with `judge: "mock"` (free, made-up verdicts) or `judge: "claude_cli"` (your Claude subscription).
 
-In Claude, ChatGPT and other apps, add the hosted server as a custom connector: `https://api.supposing.app/mcp`, with sign-in in your browser ([how](https://app.supposing.app/docs/connect/)).
+In Claude, ChatGPT and other apps, add the hosted server as a custom connector: `https://api.supposing.app/mcp`, with sign-in in your browser ([how][connect]).
 
 ## Real judges
 
@@ -172,7 +191,9 @@ def my_judge(a, b, rubric):
 ranking = rank(docs, "Which ad is stronger?", judge=my_judge)
 ```
 
-Whatever you customise, the library chooses which document is shown first, reads the verdict (an unreadable reply is asked once more, then counted as failed, never guessed), runs the judge checks, and records a fingerprint of the rubric, context, examples, prompt and judge, so a saved run is never resumed under different instructions. A template without `{rules}` is refused unless you pass `rules=False`. `load_examples("past.jsonl")` reads examples (`{"a", "b", "winner", "why"}` per line) and `JudgePrompt.load("judge.md")` reads a template. A `Provider` may define `complete` as a plain or an `async` function. Every call wraps the rubric and each document in tags carrying a random code made for that call, defuses tags inside a document that imitate the prompt's, and repeats the criteria after the texts, so a document cannot rewrite what the judge is asked; leaderboard rows carry `addresses_judge`, a no-model hint that an item seems to speak to the judge. This reduces steering by documents; it does not rule it out ([details](https://app.supposing.app/docs/guides/customising-the-judge/#documents-that-address-the-judge)).
+Whatever you customise, the library chooses which document is shown first, reads the verdict (an unreadable reply is asked once more, then counted as failed, never guessed), runs the judge checks, and records a fingerprint of the rubric, context, examples, prompt and judge, so a saved run is never resumed under different instructions. A template without `{rules}` is refused unless you pass `rules=False`. `load_examples("past.jsonl")` reads examples (`{"a", "b", "winner", "why"}` per line) and `JudgePrompt.load("judge.md")` reads a template. A `Provider` may define `complete` as a plain or an `async` function. Every call wraps the rubric and each document in tags carrying a random code made for that call, defuses tags inside a document that imitate the prompt's, and repeats the criteria after the texts, so a document cannot rewrite what the judge is asked; leaderboard rows carry `addresses_judge`, a no-model hint that an item seems to speak to the judge. This reduces steering by documents; it does not rule it out ([details][addresses-judge]).
+
+[addresses-judge]: https://rank.supposing.app/docs/guides/customising-the-judge/#documents-that-address-the-judge
 
 ## Reading the result
 
@@ -214,7 +235,7 @@ print(backtest(ranking.leaderboard, outcomes)["line"])
 # Against 30 past decisions, the ranking puts the better outcome above the worse 98% of the time (90% interval 96-100%; chance is 50%). Of the 10 best, 9 are in its top 10 (chance: 3.3).
 ```
 
-The line gives how often the ranking puts the better outcome above the worse, with a 90% interval over items, against 50% for chance. Here the `mock` judge reads the hidden quality that also drove the made-up decisions, so it scores high; use your real judge, rubric and documents. The interval is given only when at least 8 decisions differ from the most common outcome (for funded and not funded, at least 8 of the smaller group); with fewer, the line says there are too few. In simulation, intervals given under that rule contained the true agreement in 84-93% of samples; at 4 to 10 decisions without it, in 35-80% (`pytest -m stats tests/test_backtest.py`). Back-test a simple rule, such as longest first, on the same decisions too, and believe the judge where it clearly beats the rule. [The guide](https://app.supposing.app/docs/guides/check-against-past-decisions/) has the steps.
+The line gives how often the ranking puts the better outcome above the worse, with a 90% interval over items, against 50% for chance. Here the `mock` judge reads the hidden quality that also drove the made-up decisions, so it scores high; use your real judge, rubric and documents. The interval is given only when at least 8 decisions differ from the most common outcome (for funded and not funded, at least 8 of the smaller group); with fewer, the line says there are too few. In simulation, intervals given under that rule contained the true agreement in 84-93% of samples; at 4 to 10 decisions without it, in 35-80% (`pytest -m stats tests/test_backtest.py`). Back-test a simple rule, such as longest first, on the same decisions too, and believe the judge where it clearly beats the rule. [The guide](https://rank.supposing.app/docs/guides/check-against-past-decisions/) has the steps.
 
 ### Advanced: choose between rubrics with `tune`
 
@@ -238,7 +259,7 @@ How often it chooses, from `tests/test_backtest.py` (`pytest -m stats`), with a 
 - **Random first position.** Each pair is judged once, with a random document shown first, so the judge's tendency to favour one position cancels out across the ranking. `both_orders=True` judges every pair twice, once in each order: twice the calls, and an extra check of how often the judge changes its mind.
 - **Bradley-Terry ratings** fitted to all verdicts at once, so the result does not depend on the order the calls finished in. A weak prior (half a win and half a loss against an average opponent) keeps an unbeaten document's rating finite.
 - **Ranges** come from a sample of the rankings that fit the verdicts (2,000 draws from the Bradley-Terry posterior, with the spread of the items learnt from the run). A 90% range says where this judge would place the document with unlimited calls; it describes the judge's consistency, not whether the judge is right. A verdict that repeats the judge's earlier answer on the same pair counts for less than a fresh one.
-- **Top-N mode** (`top_n=10`) ranks everything for three rounds. After that it judges only the documents whose side of the cut is still open (a chance of making the top N between 5% and 95%, checked after each of the last two rounds), plus the nearest decided document on either side as a reference, and stops when none is open. It saves calls by leaving alone the documents that are out and rarely stops early: in simulated typical runs it used about half the planned calls. `ranking.calls_saved` says how many calls a run saved against the fixed plan. [Reading the result](https://app.supposing.app/docs/concepts/intervals/) has the measured rates.
+- **Top-N mode** (`top_n=10`) ranks everything for three rounds. After that it judges only the documents whose side of the cut is still open (a chance of making the top N between 5% and 95%, checked after each of the last two rounds), plus the nearest decided document on either side as a reference, and stops when none is open. It saves calls by leaving alone the documents that are out and rarely stops early: in simulated typical runs it used about half the planned calls. `ranking.calls_saved` says how many calls a run saved against the fixed plan. [Reading the result](https://rank.supposing.app/docs/concepts/intervals/) has the measured rates.
 - **Resumable.** With a `SQLiteStore` (`--state run.db` on the command line), every verdict is saved as it arrives. Run the same command again and it continues; nothing already decided is judged again. The saved verdicts must have been made with the same rubric, prompt and judge; otherwise the run is refused (`state_mismatch`) and nothing is reused. **To add documents to a ranking**, run it again with the same store and the bigger set: the new documents get catch-up comparisons until each has met as many opponents as the others, then the ranking is refit. A document removed or renamed since (its id is its path) is left out: its comparisons are not judged or fitted, and the note names it. A document with fewer than three verdicts is shown with the widest range (`few_verdicts`), never a confident one.
 
 ### What the tests show
@@ -273,7 +294,9 @@ uv run python examples/backtest_ukpconvarg/backtest.py
 cd examples/backtest_upworthy_300 && uv run --no-project --with supposing==0.4.0 python analyze.py
 ```
 
-Method and caveats: [Pairwise comparison or scoring each item](https://app.supposing.app/docs/concepts/pairwise-vs-scoring/).
+Method and caveats: [Pairwise comparison or scoring each item][pairwise-vs-scoring].
+
+[pairwise-vs-scoring]: https://rank.supposing.app/docs/concepts/pairwise-vs-scoring/
 
 <details>
 <summary>Full results</summary>
@@ -294,15 +317,21 @@ Nothing in the method is new; this packages it, with a range on every place and 
 
 ## Building on the engine
 
-`supposing.ranking` is a pure state machine with no I/O. `next_action(comparisons, config, n_items)` says whether to judge the pending comparisons, plan the next round, or stop; `plan_round(...)` produces the next round deterministically; `results(...)` fits the ranking. Any process holding the comparison rows can continue a run, so you can run it from a job queue or across many workers ([`examples/state_machine.py`](https://github.com/simulplatform-ai/supposing/blob/main/examples/state_machine.py)).
+`supposing.ranking` is a pure state machine with no I/O. `next_action(comparisons, config, n_items)` says whether to judge the pending comparisons, plan the next round, or stop; `plan_round(...)` produces the next round deterministically; `results(...)` fits the ranking. Any process holding the comparison rows can continue a run, so you can run it from a job queue or across many workers ([`examples/state_machine.py`][state-machine]).
+
+[state-machine]: https://github.com/simulplatform-ai/supposing/blob/main/examples/state_machine.py
 
 - Keep runs anywhere by implementing the three-method `RunStore` protocol (`load`, `add`, `update`).
-- Use any model by implementing the two-method `Provider` protocol (`complete`, `close`, plain or `async`; [`examples/custom_judge.py`](https://github.com/simulplatform-ai/supposing/blob/main/examples/custom_judge.py)), or pass a judge function (above).
+- Use any model by implementing the two-method `Provider` protocol (`complete`, `close`, plain or `async`; [`examples/custom_judge.py`][custom-judge]), or pass a judge function (above).
 - `SYSTEM_PROMPT` is exactly what the judge is told, and `supposing.judge.build_prompt` makes each call's message; a rule-based `Provider` reads that message's blocks with `read_prompt(user)`.
-- Rank from your eval tool: [promptfoo](https://app.supposing.app/docs/guides/promptfoo/) and [Inspect](https://app.supposing.app/docs/guides/inspect/) (code in [`examples/`](https://github.com/simulplatform-ai/supposing/tree/main/examples)), or rank in CI with the [GitHub Action](https://app.supposing.app/docs/guides/github-action/) (`uses: simulplatform-ai/supposing/action@v0.7.0`).
+- Rank from your eval tool: [promptfoo](https://rank.supposing.app/docs/guides/promptfoo/) and [Inspect](https://rank.supposing.app/docs/guides/inspect/) (code in [`examples/`][examples]), or rank in CI with the [GitHub Action](https://rank.supposing.app/docs/guides/github-action/) (`uses: simulplatform-ai/supposing/action@v0.8.0`).
+
+[custom-judge]: https://github.com/simulplatform-ai/supposing/blob/main/examples/custom_judge.py
 
 Public names are those in `supposing.__all__`; everything else may change.
 
 ## Licence
 
-Apache License 2.0. See [LICENSE](https://github.com/simulplatform-ai/supposing/blob/main/LICENSE) and [NOTICE](https://github.com/simulplatform-ai/supposing/blob/main/NOTICE).
+Apache License 2.0. See [LICENSE](https://github.com/simulplatform-ai/supposing/blob/main/LICENSE) and [NOTICE][notice].
+
+[notice]: https://github.com/simulplatform-ai/supposing/blob/main/NOTICE

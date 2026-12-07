@@ -23,9 +23,13 @@ def local() -> Client:
 
 
 async def test_same_tools_as_the_hosted_server():
+    """The ranking tools are the hosted server's; the simulation tools (supposing.mcp_sim) are this server's own."""
+    from supposing.cli.sim import SIM_TOOLS
+
     async with local() as client:
         tools = {t.name: t for t in (await client.list_tools()).tools}
-        assert set(tools) == {"list_samples", "rank_documents", "get_run", "cancel_run", "get_results", "compare_options"}
+        assert set(tools) - set(SIM_TOOLS) == {"list_samples", "rank_documents", "get_run", "cancel_run", "get_results",
+                                               "compare_options"}
         from supposing import __version__
         assert client.server_info.version == __version__
         assert "folder" in tools["rank_documents"].input_schema["properties"]

@@ -1,18 +1,18 @@
 {
   "name": "supposing",
   "displayName": "Supposing",
-  "description": "Rank documents with LLM judges, in pairs, and check a judge against past decisions",
+  "description": "Rank documents with LLM judges, in pairs, and check a judge against past decisions; with an API key, simulate how people respond",
   "author": {
     "name": "Supposing",
     "url": "https://supposing.app"
   },
-  "homepage": "https://app.supposing.app/docs/agents/",
+  "homepage": "https://rank.supposing.app/docs/agents/",
   "repository": "https://github.com/simulplatform-ai/supposing",
   "license": "Apache-2.0",
   "icon": "./.claude-plugin/icon.png",
-  "documentationUrl": "https://app.supposing.app/docs/agents/",
-  "supportUrl": "https://supposing.app/support",
-  "privacyPolicyUrl": "https://supposing.app/privacy",
-  "termsOfServiceUrl": "https://supposing.app/terms",
+  "documentationUrl": "https://rank.supposing.app/docs/agents/",
+  "supportUrl": "https://rank.supposing.app/support",
+  "privacyPolicyUrl": "https://rank.supposing.app/privacy",
+  "termsOfServiceUrl": "https://rank.supposing.app/terms",
   "keywords": ["ranking", "llm-judge", "pairwise-comparison", "evaluation", "mcp"]
 }

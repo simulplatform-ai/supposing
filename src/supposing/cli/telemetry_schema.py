@@ -9,14 +9,19 @@ import re
 from typing import Any
 
 ENDPOINT = "https://api.supposing.app/v1/telemetry"
-DOCS_URL = "https://app.supposing.app/docs/telemetry/"
+DOCS_URL = "https://rank.supposing.app/docs/telemetry/"
 MAX_BYTES = 2048
 
 COMMANDS = (
     "rank", "run", "models", "samples", "results", "comparisons", "login", "logout", "whoami",
     "datasets_push", "datasets_list", "datasets_get", "datasets_delete",
     "runs_list", "runs_get", "runs_watch", "runs_cancel",
-    "billing", "billing_ledger", "billing_topup", "billing_portal", "pricing", "usage", "other",
+    "billing", "billing_ledger", "billing_topup", "billing_portal", "pricing", "usage",
+    # Simulations (cli/sim.py SIM_COMMANDS), on the hosted API
+    "ask", "survey", "variants", "react", "experiment", "market",
+    "populations_list", "populations_get", "populations_create", "populations_delete", "populations_generate",
+    "sim_run", "sim_estimate", "sim_get", "sim_list", "sim_calls", "sim_cancel", "sim_types",
+    "chats_list", "chats_get", "chats_delete", "other",
 )
 OS = ("linux", "darwin", "windows", "other")
 JUDGES = ("openrouter", "anthropic", "openai", "ollama", "claude_cli", "mock", "other")

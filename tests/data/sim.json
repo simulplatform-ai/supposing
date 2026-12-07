@@ -1,0 +1,7008 @@
+{
+ "library": [
+  {
+   "description": "US adults",
+   "id": "library:us-adults-age-party",
+   "n_personas": 0,
+   "name": "US adults by age and party",
+   "segments": [
+    {
+     "description": "US adults aged under 50 who consider themselves Democrats.",
+     "facts": [
+      "53% are women",
+      "ages: 18-29 34%, 30-49 66%",
+      "household income: under $50,000 40%, $50,000 to $100,000 34%, $100,000 or more 26%",
+      "51% work full-time and 0% are retired",
+      "27% are married"
+     ],
+     "id": "under-50-democrat",
+     "name": "Under 50, Democrat",
+     "weight": 471
+    },
+    {
+     "description": "US adults aged under 50 who consider themselves Republicans.",
+     "facts": [
+      "41% are women",
+      "ages: 18-29 37%, 30-49 63%",
+      "household income: under $50,000 27%, $50,000 to $100,000 37%, $100,000 or more 36%",
+      "57% work full-time and 0% are retired",
+      "47% are married"
+     ],
+     "id": "under-50-republican",
+     "name": "Under 50, Republican",
+     "weight": 255
+    },
+    {
+     "description": "US adults aged under 50 who consider themselves political independents.",
+     "facts": [
+      "45% are women",
+      "ages: 18-29 34%, 30-49 66%",
+      "household income: under $50,000 42%, $50,000 to $100,000 38%, $100,000 or more 20%",
+      "39% work full-time and 0% are retired",
+      "26% are married"
+     ],
+     "id": "under-50-independent",
+     "name": "Under 50, independent",
+     "weight": 397
+    },
+    {
+     "description": "US adults aged 50 or over who consider themselves Democrats.",
+     "facts": [
+      "60% are women",
+      "ages: 50-64 66%, 65+ 34%",
+      "household income: under $50,000 36%, $50,000 to $100,000 37%, $100,000 or more 27%",
+      "34% work full-time and 28% are retired",
+      "44% are married"
+     ],
+     "id": "50-plus-democrat",
+     "name": "50 and over, Democrat",
+     "weight": 376
+    },
+    {
+     "description": "US adults aged 50 or over who consider themselves Republicans.",
+     "facts": [
+      "56% are women",
+      "ages: 50-64 73%, 65+ 27%",
+      "household income: under $50,000 36%, $50,000 to $100,000 32%, $100,000 or more 32%",
+      "42% work full-time and 23% are retired",
+      "60% are married"
+     ],
+     "id": "50-plus-republican",
+     "name": "50 and over, Republican",
+     "weight": 285
+    },
+    {
+     "description": "US adults aged 50 or over who consider themselves political independents.",
+     "facts": [
+      "47% are women",
+      "ages: 50-64 73%, 65+ 27%",
+      "household income: under $50,000 42%, $50,000 to $100,000 33%, $100,000 or more 24%",
+      "30% work full-time and 27% are retired",
+      "45% are married"
+     ],
+     "id": "50-plus-independent",
+     "name": "50 and over, independent",
+     "weight": 274
+    }
+   ],
+   "size": null,
+   "source": {
+    "attribution": "Built from Twin-2K-500 (Toubia et al., 2025), licensed CC BY 4.0. Supposing grouped its 2,058 US respondents by age (under 50, 50 and over) and party, and computed each group's size and facts; nothing else was changed.",
+    "collected": "2025",
+    "dataset": "Twin-2K-500",
+    "id": "us-adults-age-party",
+    "kind": "library",
+    "licence": "CC BY 4.0",
+    "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+    "measured": {
+     "groups_differ": {
+      "correlation": 0.76,
+      "difference_size": 0.85,
+      "points_vs_no_audience": -3.9,
+      "questions": 24,
+      "right_direction": 0.84
+     },
+     "groups_do_not_differ": {
+      "difference_size": 2.7,
+      "points_vs_no_audience": 2.5,
+      "questions": 36
+     },
+     "model": "claude-haiku",
+     "questions": 60,
+     "segment_error_points": {
+      "anchored": 6.9,
+      "unanchored": 15.5
+     },
+     "study": "Supposing population-groups study (2026-11-28) and anchors proof study (2026-12-02)",
+     "summary": "Checked on 60 questions answered by the same people, asking each group for shares with these facts (Claude Haiku). Where real groups differ (24 questions), simulated differences came out 0.85 times their real size, correlated 0.76 with the real ones and pointed the right way 84% of the time. Where real groups do not differ (36 questions, most of them buying at a price), the simulated differences were 2.7 times the real spread: invented. Without an anchor a segment's share was off by 15.5 points on average; with the real overall share as an anchor, by 6.9."
+    },
+    "paper": "https://arxiv.org/abs/2505.17479",
+    "url": "https://huggingface.co/datasets/LLM-Digital-Twin/Twin-2K-500",
+    "validated": true,
+    "weights": "The number of respondents in each group of the dataset (2,058 people in all): the dataset's sample, not census shares."
+   }
+  },
+  {
+   "description": "US adults who bought something online in the last three months",
+   "id": "library:online-shoppers",
+   "n_personas": 0,
+   "name": "Online shoppers",
+   "segments": [
+    {
+     "description": "Compare prices across sites and wait for a discount before buying.",
+     "facts": [
+      "check two or more sites before a purchase",
+      "use coupon codes and price alerts",
+      "drop a cart when shipping costs appear at checkout"
+     ],
+     "id": "deal-hunters",
+     "name": "Deal hunters",
+     "weight": 0.3
+    },
+    {
+     "description": "Buy quickly from stores they already trust, mostly on their phone.",
+     "facts": [
+      "pay for a membership with free fast delivery",
+      "reorder the same items",
+      "rarely look past the first page of results"
+     ],
+     "id": "convenience-buyers",
+     "name": "Convenience buyers",
+     "weight": 0.3
+    },
+    {
+     "description": "Read reviews and specifications closely before a larger purchase.",
+     "facts": [
+      "read several reviews before buying",
+      "trust independent reviews over what a brand says",
+      "return items that do not match the description"
+     ],
+     "id": "careful-researchers",
+     "name": "Careful researchers",
+     "weight": 0.2
+    },
+    {
+     "description": "Shop online a few times a year, mostly for gifts or things they cannot get locally.",
+     "facts": [
+      "prefer shops in person for everyday things",
+      "wary of entering card details on sites they do not know",
+      "find returns a hassle"
+     ],
+     "id": "occasional-buyers",
+     "name": "Occasional buyers",
+     "weight": 0.2
+    }
+   ],
+   "size": null,
+   "source": {
+    "author": "Supposing",
+    "basis": "Described by Supposing as a starting point, not measured: the segments and their facts are typical traits, not survey figures.",
+    "id": "online-shoppers",
+    "kind": "library",
+    "validated": false,
+    "weights": "Assumptions. Replace them with your own audience's shares when you know them."
+   }
+  }
+ ],
+ "results": {
+  "chat": {
+   "calls": [
+    {
+     "completion_tokens": 105,
+     "error": null,
+     "key": "seg/deal-hunters",
+     "kind": "chat",
+     "parsed": {
+      "of_ten": 5,
+      "people": [
+       {
+        "persona": null,
+        "says": "Yes, that would save me time most weeks.",
+        "stance": "yes",
+        "who": "Erin"
+       },
+       {
+        "persona": null,
+        "says": "Sounds like something I'd actually use.",
+        "stance": "yes",
+        "who": "Ben"
+       },
+       {
+        "persona": null,
+        "says": "No, I can't see myself paying for that.",
+        "stance": "no",
+        "who": "Lena"
+       },
+       {
+        "persona": null,
+        "says": "Not for me. I already have a way of doing this.",
+        "stance": "no",
+        "who": "Priya"
+       }
+      ],
+      "yes_no": true
+     },
+     "prompt_tokens": 1039,
+     "reply": "{\"yes_no\": true, \"of_ten\": 5, \"people\": [{\"n\": 1, \"says\": \"Yes, that would save me time most weeks.\", \"stance\": \"yes\", \"who\": \"Erin\"}, {\"n\": 2, \"says\": \"Sounds like something I'd actually use.\", \"stance\": \"yes\", \"who\": \"Ben\"}, {\"n\": 3, \"says\": \"No, I can't see myself paying for that.\", \"stance\": \"no\", \"who\": \"Lena\"}, {\"n\": 4, \"says\": \"Not for me. I already have a way of doing this.\", \"stance\": \"no\", \"who\": \"Priya\"}]}",
+     "status": "done",
+     "system": "(the system prompt)",
+     "user": "(the prompt for seg/deal-hunters)"
+    },
+    {
+     "completion_tokens": 108,
+     "error": null,
+     "key": "seg/convenience-buyers",
+     "kind": "chat",
+     "parsed": {
+      "of_ten": 8,
+      "people": [
+       {
+        "persona": null,
+        "says": "Sounds like something I'd actually use.",
+        "stance": "yes",
+        "who": "Nadia"
+       },
+       {
+        "persona": null,
+        "says": "Yes, that would save me time most weeks.",
+        "stance": "yes",
+        "who": "Daniel"
+       },
+       {
+        "persona": null,
+        "says": "Maybe. I'd want to see it working first.",
+        "stance": "unsure",
+        "who": "Grace"
+       },
+       {
+        "persona": null,
+        "says": "I'd give it a go, as long as it does what it says.",
+        "stance": "yes",
+        "who": "Hugo"
+       }
+      ],
+      "yes_no": true
+     },
+     "prompt_tokens": 1036,
+     "reply": "{\"yes_no\": true, \"of_ten\": 8, \"people\": [{\"n\": 1, \"says\": \"Sounds like something I'd actually use.\", \"stance\": \"yes\", \"who\": \"Nadia\"}, {\"n\": 2, \"says\": \"Yes, that would save me time most weeks.\", \"stance\": \"yes\", \"who\": \"Daniel\"}, {\"n\": 3, \"says\": \"Maybe. I'd want to see it working first.\", \"stance\": \"unsure\", \"who\": \"Grace\"}, {\"n\": 4, \"says\": \"I'd give it a go, as long as it does what it says.\", \"stance\": \"yes\", \"who\": \"Hugo\"}]}",
+     "status": "done",
+     "system": "(the system prompt)",
+     "user": "(the prompt for seg/convenience-buyers)"
+    },
+    {
+     "completion_tokens": 108,
+     "error": null,
+     "key": "seg/careful-researchers",
+     "kind": "chat",
+     "parsed": {
+      "of_ten": 5,
+      "people": [
+       {
+        "persona": null,
+        "says": "Not for me. I already have a way of doing this.",
+        "stance": "no",
+        "who": "Vera"
+       },
+       {
+        "persona": null,
+        "says": "Yes, that would save me time most weeks.",
+        "stance": "yes",
+        "who": "Walt"
+       },
+       {
+        "persona": null,
+        "says": "I'd give it a go, as long as it does what it says.",
+        "stance": "yes",
+        "who": "Omar"
+       },
+       {
+        "persona": null,
+        "says": "No, I can't see myself paying for that.",
+        "stance": "no",
+        "who": "Fatima"
+       }
+      ],
+      "yes_no": true
+     },
+     "prompt_tokens": 1041,
+     "reply": "{\"yes_no\": true, \"of_ten\": 5, \"people\": [{\"n\": 1, \"says\": \"Not for me. I already have a way of doing this.\", \"stance\": \"no\", \"who\": \"Vera\"}, {\"n\": 2, \"says\": \"Yes, that would save me time most weeks.\", \"stance\": \"yes\", \"who\": \"Walt\"}, {\"n\": 3, \"says\": \"I'd give it a go, as long as it does what it says.\", \"stance\": \"yes\", \"who\": \"Omar\"}, {\"n\": 4, \"says\": \"No, I can't see myself paying for that.\", \"stance\": \"no\", \"who\": \"Fatima\"}]}",
+     "status": "done",
+     "system": "(the system prompt)",
+     "user": "(the prompt for seg/careful-researchers)"
+    },
+    {
+     "completion_tokens": 106,
+     "error": null,
+     "key": "seg/occasional-buyers",
+     "kind": "chat",
+     "parsed": {
+      "of_ten": 2,
+      "people": [
+       {
+        "persona": null,
+        "says": "Maybe. I'd want to see it working first.",
+        "stance": "unsure",
+        "who": "Maya"
+       },
+       {
+        "persona": null,
+        "says": "Sounds like something I'd actually use.",
+        "stance": "yes",
+        "who": "Joe"
+       },
+       {
+        "persona": null,
+        "says": "No, I can't see myself paying for that.",
+        "stance": "no",
+        "who": "Rosa"
+       },
+       {
+        "persona": null,
+        "says": "I'd need to know more before I say either way.",
+        "stance": "unsure",
+        "who": "Tom"
+       }
+      ],
+      "yes_no": true
+     },
+     "prompt_tokens": 1043,
+     "reply": "{\"yes_no\": true, \"of_ten\": 2, \"people\": [{\"n\": 1, \"says\": \"Maybe. I'd want to see it working first.\", \"stance\": \"unsure\", \"who\": \"Maya\"}, {\"n\": 2, \"says\": \"Sounds like something I'd actually use.\", \"stance\": \"yes\", \"who\": \"Joe\"}, {\"n\": 3, \"says\": \"No, I can't see myself paying for that.\", \"stance\": \"no\", \"who\": \"Rosa\"}, {\"n\": 4, \"says\": \"I'd need to know more before I say either way.\", \"stance\": \"unsure\", \"who\": \"Tom\"}]}",
+     "status": "done",
+     "system": "(the system prompt)",
+     "user": "(the prompt for seg/occasional-buyers)"
+    }
+   ],
+   "default_level": "quick",
+   "planned": 4,
+   "result": {
+    "all": {
+     "label": "split",
+     "n": 16,
+     "share": 0.53
+    },
+    "calls": {
+     "done": 4,
+     "failed": 0,
+     "planned": 4
+    },
+    "cautions": [],
+    "complete": true,
+    "images": 0,
+    "mark": {
+     "cells": null,
+     "flags": [
+      "within_noise",
+      "within_noise",
+      "within_noise",
+      "within_noise"
+     ],
+     "weights": [
+      0.3,
+      0.3,
+      0.2,
+      0.2
+     ]
+    },
+    "message": "Would you pay $9 a month for this?",
+    "population": {
+     "description": "US adults who bought something online in the last three months",
+     "name": "Online shoppers"
+    },
+    "prompt_version": "2026-12-03.2",
+    "segments": [
+     {
+      "call": "seg/deal-hunters",
+      "id": "deal-hunters",
+      "lean": {
+       "label": "split",
+       "n": 4,
+       "no": 2,
+       "share": 0.5,
+       "unsure": 0,
+       "yes": 2
+      },
+      "name": "Deal hunters",
+      "people": [
+       {
+        "persona": null,
+        "says": "Yes, that would save me time most weeks.",
+        "stance": "yes",
+        "who": "Erin"
+       },
+       {
+        "persona": null,
+        "says": "Sounds like something I'd actually use.",
+        "stance": "yes",
+        "who": "Ben"
+       },
+       {
+        "persona": null,
+        "says": "No, I can't see myself paying for that.",
+        "stance": "no",
+        "who": "Lena"
+       },
+       {
+        "persona": null,
+        "says": "Not for me. I already have a way of doing this.",
+        "stance": "no",
+        "who": "Priya"
+       }
+      ],
+      "reply": {
+       "says": "Yes, that would save me time most weeks.",
+       "who": "Erin"
+      },
+      "status": "done",
+      "weight": 0.3
+     },
+     {
+      "call": "seg/convenience-buyers",
+      "id": "convenience-buyers",
+      "lean": {
+       "label": "yes",
+       "n": 4,
+       "no": 0,
+       "share": 0.8,
+       "unsure": 1,
+       "yes": 3
+      },
+      "name": "Convenience buyers",
+      "people": [
+       {
+        "persona": null,
+        "says": "Sounds like something I'd actually use.",
+        "stance": "yes",
+        "who": "Nadia"
+       },
+       {
+        "persona": null,
+        "says": "Yes, that would save me time most weeks.",
+        "stance": "yes",
+        "who": "Daniel"
+       },
+       {
+        "persona": null,
+        "says": "Maybe. I'd want to see it working first.",
+        "stance": "unsure",
+        "who": "Grace"
+       },
+       {
+        "persona": null,
+        "says": "I'd give it a go, as long as it does what it says.",
+        "stance": "yes",
+        "who": "Hugo"
+       }
+      ],
+      "reply": {
+       "says": "Sounds like something I'd actually use.",
+       "who": "Nadia"
+      },
+      "status": "done",
+      "weight": 0.3
+     },
+     {
+      "call": "seg/careful-researchers",
+      "id": "careful-researchers",
+      "lean": {
+       "label": "split",
+       "n": 4,
+       "no": 2,
+       "share": 0.5,
+       "unsure": 0,
+       "yes": 2
+      },
+      "name": "Careful researchers",
+      "people": [
+       {
+        "persona": null,
+        "says": "Not for me. I already have a way of doing this.",
+        "stance": "no",
+        "who": "Vera"
+       },
+       {
+        "persona": null,
+        "says": "Yes, that would save me time most weeks.",
+        "stance": "yes",
+        "who": "Walt"
+       },
+       {
+        "persona": null,
+        "says": "I'd give it a go, as long as it does what it says.",
+        "stance": "yes",
+        "who": "Omar"
+       },
+       {
+        "persona": null,
+        "says": "No, I can't see myself paying for that.",
+        "stance": "no",
+        "who": "Fatima"
+       }
+      ],
+      "reply": {
+       "says": "Not for me. I already have a way of doing this.",
+       "who": "Vera"
+      },
+      "status": "done",
+      "weight": 0.2
+     },
+     {
+      "call": "seg/occasional-buyers",
+      "id": "occasional-buyers",
+      "lean": {
+       "label": "no",
+       "n": 4,
+       "no": 1,
+       "share": 0.2,
+       "unsure": 2,
+       "yes": 1
+      },
+      "name": "Occasional buyers",
+      "people": [
+       {
+        "persona": null,
+        "says": "Maybe. I'd want to see it working first.",
+        "stance": "unsure",
+        "who": "Maya"
+       },
+       {
+        "persona": null,
+        "says": "Sounds like something I'd actually use.",
+        "stance": "yes",
+        "who": "Joe"
+       },
+       {
+        "persona": null,
+        "says": "No, I can't see myself paying for that.",
+        "stance": "no",
+        "who": "Rosa"
+       },
+       {
+        "persona": null,
+        "says": "I'd need to know more before I say either way.",
+        "stance": "unsure",
+        "who": "Tom"
+       }
+      ],
+      "reply": {
+       "says": "No, I can't see myself paying for that.",
+       "who": "Rosa"
+      },
+      "status": "done",
+      "weight": 0.2
+     }
+    ],
+    "summary": "Convenience buyers lean yes; Occasional buyers lean no.",
+    "type": "chat",
+    "yes_no": true
+   }
+  },
+  "experiment": {
+   "calls": [],
+   "default_level": "balanced",
+   "planned": 20,
+   "result": {
+    "anchor": null,
+    "best": null,
+    "calls": {
+     "done": 20,
+     "failed": 0,
+     "planned": 20
+    },
+    "cautions": [
+     {
+      "code": "level_unanchored",
+      "questions": [],
+      "text": "The share saying \"Yes\" under each scenario is the model's estimate of the level; read the differences between scenarios, not the levels. Add an anchor, a share you already know for one scenario, to pin them."
+     },
+     {
+      "code": "revenue_unanchored",
+      "questions": [],
+      "text": "Revenue multiplies the model's estimated shares by your values. Without an anchor it is a way to compare scenarios, not a forecast."
+     },
+     {
+      "code": "price_sensitivity_overstated",
+      "questions": [],
+      "text": "These scenarios change the price. In our test the direction of every reliable price step came out right, but demand fell 1.2 to 1.4 times faster than in reality, and the best price for revenue was found no better than by choosing the middle one. Read which way demand moves and by roughly how much, not which price is best."
+     },
+     {
+      "code": "differences_unverified",
+      "questions": [],
+      "text": "Segment differences are flagged, not verified. Where real groups do not differ, described segments can still show differences two to three times the real spread. They become checkable once this population has a track record."
+     },
+     {
+      "code": "price_question",
+      "questions": [],
+      "text": "These scenarios are prices. On buying at a price, real groups barely differ while simulated segments do, so the segment differences here are probably invented."
+     }
+    ],
+    "complete": true,
+    "could_be_best": [
+     "49",
+     "59",
+     "69"
+    ],
+    "curve": [
+     {
+      "objective": 11319.0,
+      "range": [
+       0.229,
+       0.233
+      ],
+      "share": 0.231,
+      "value": 49.0
+     },
+     {
+      "objective": 8732.0,
+      "range": [
+       0.143,
+       0.158
+      ],
+      "share": 0.148,
+      "value": 59.0
+     },
+     {
+      "objective": 5157.75,
+      "range": [
+       0.069,
+       0.084
+      ],
+      "share": 0.0748,
+      "value": 69.0
+     }
+    ],
+    "elicitation": "joint",
+    "half_effect": {
+     "could_be_best": [
+      "49",
+      "59",
+      "69"
+     ],
+     "keep": 0.5,
+     "leader": "49",
+     "reference": "49"
+    },
+    "leads_at_both": null,
+    "level_noise": 0.0143,
+    "mark": {
+     "cells": [
+      [
+       0.265,
+       0.735
+      ],
+      [
+       0.19,
+       0.81
+      ],
+      [
+       0.18,
+       0.82
+      ],
+      [
+       0.2925,
+       0.7075
+      ]
+     ],
+     "flags": [
+      "within_noise",
+      "within_noise",
+      "within_noise",
+      "within_noise"
+     ],
+     "weights": [
+      0.3,
+      0.3,
+      0.2,
+      0.2
+     ]
+    },
+    "noise": 0.0086,
+    "objective": "revenue",
+    "per": 1000,
+    "population": {
+     "description": "US adults who bought something online in the last three months",
+     "name": "Online shoppers",
+     "segments": [
+      {
+       "id": "deal-hunters",
+       "name": "Deal hunters",
+       "weight": 0.3
+      },
+      {
+       "id": "convenience-buyers",
+       "name": "Convenience buyers",
+       "weight": 0.3
+      },
+      {
+       "id": "careful-researchers",
+       "name": "Careful researchers",
+       "weight": 0.2
+      },
+      {
+       "id": "occasional-buyers",
+       "name": "Occasional buyers",
+       "weight": 0.2
+      }
+     ]
+    },
+    "prompt_version": "2026-12-03.2",
+    "reference": "49",
+    "repeats": 4,
+    "scenarios": [
+     {
+      "by_segment": [
+       {
+        "difference": 0.034,
+        "flag": "within_noise",
+        "id": "deal-hunters",
+        "name": "Deal hunters",
+        "range": [
+         0.26,
+         0.27
+        ],
+        "share": 0.265,
+        "verified": false
+       },
+       {
+        "difference": -0.041,
+        "flag": "within_noise",
+        "id": "convenience-buyers",
+        "name": "Convenience buyers",
+        "range": [
+         0.18,
+         0.2
+        ],
+        "share": 0.19,
+        "verified": false
+       },
+       {
+        "difference": -0.051,
+        "flag": "differs",
+        "id": "careful-researchers",
+        "name": "Careful researchers",
+        "range": [
+         0.17,
+         0.19
+        ],
+        "share": 0.18,
+        "verified": false
+       },
+       {
+        "difference": 0.0615,
+        "flag": "differs",
+        "id": "occasional-buyers",
+        "name": "Occasional buyers",
+        "range": [
+         0.28,
+         0.31
+        ],
+        "share": 0.2925,
+        "verified": false
+       }
+      ],
+      "could_be_best": true,
+      "half_effect": {
+       "could_be_best": true,
+       "objective": 11319.0,
+       "objective_range": [
+        11221.0,
+        11417.0
+       ],
+       "share": 0.231
+      },
+      "id": "49",
+      "name": "$49",
+      "objective": 11319.0,
+      "objective_range": [
+       11221.0,
+       11417.0
+      ],
+      "offer": "A meal kit at $49 a week",
+      "range": [
+       0.229,
+       0.233
+      ],
+      "rank": 1,
+      "share": 0.231,
+      "undivided": {
+       "range": [
+        0.57,
+        0.58
+       ],
+       "share": 0.5775
+      },
+      "value": 49.0,
+      "values": {
+       "price": "$49"
+      },
+      "vs_reference": null
+     },
+     {
+      "by_segment": [
+       {
+        "difference": -0.003,
+        "flag": "within_noise",
+        "id": "deal-hunters",
+        "name": "Deal hunters",
+        "range": [
+         0.14,
+         0.16
+        ],
+        "share": 0.145,
+        "verified": false
+       },
+       {
+        "difference": -0.028,
+        "flag": "within_noise",
+        "id": "convenience-buyers",
+        "name": "Convenience buyers",
+        "range": [
+         0.11,
+         0.13
+        ],
+        "share": 0.12,
+        "verified": false
+       },
+       {
+        "difference": -0.033,
+        "flag": "within_noise",
+        "id": "careful-researchers",
+        "name": "Careful researchers",
+        "range": [
+         0.1,
+         0.13
+        ],
+        "share": 0.115,
+        "verified": false
+       },
+       {
+        "difference": 0.0795,
+        "flag": "differs",
+        "id": "occasional-buyers",
+        "name": "Occasional buyers",
+        "range": [
+         0.21,
+         0.24
+        ],
+        "share": 0.2275,
+        "verified": false
+       }
+      ],
+      "could_be_best": true,
+      "half_effect": {
+       "could_be_best": true,
+       "objective": 11180.5,
+       "objective_range": [
+        11003.5,
+        11505.0
+       ],
+       "share": 0.1895
+      },
+      "id": "59",
+      "name": "$59",
+      "objective": 8732.0,
+      "objective_range": [
+       8437.0,
+       9322.0
+      ],
+      "offer": "A meal kit at $59 a week",
+      "range": [
+       0.143,
+       0.158
+      ],
+      "rank": 2,
+      "share": 0.148,
+      "undivided": {
+       "range": [
+        0.42,
+        0.44
+       ],
+       "share": 0.4325
+      },
+      "value": 59.0,
+      "values": {
+       "price": "$59"
+      },
+      "vs_reference": {
+       "difference": -0.083,
+       "flag": "differs",
+       "range": [
+        -0.09,
+        -0.074
+       ]
+      }
+     },
+     {
+      "by_segment": [
+       {
+        "difference": -0.0348,
+        "flag": "within_noise",
+        "id": "deal-hunters",
+        "name": "Deal hunters",
+        "range": [
+         0.02,
+         0.06
+        ],
+        "share": 0.04,
+        "verified": false
+       },
+       {
+        "difference": -0.0073,
+        "flag": "within_noise",
+        "id": "convenience-buyers",
+        "name": "Convenience buyers",
+        "range": [
+         0.06,
+         0.08
+        ],
+        "share": 0.0675,
+        "verified": false
+       },
+       {
+        "difference": -0.0248,
+        "flag": "within_noise",
+        "id": "careful-researchers",
+        "name": "Careful researchers",
+        "range": [
+         0.03,
+         0.07
+        ],
+        "share": 0.05,
+        "verified": false
+       },
+       {
+        "difference": 0.0877,
+        "flag": "differs",
+        "id": "occasional-buyers",
+        "name": "Occasional buyers",
+        "range": [
+         0.14,
+         0.18
+        ],
+        "share": 0.1625,
+        "verified": false
+       }
+      ],
+      "could_be_best": true,
+      "half_effect": {
+       "could_be_best": true,
+       "objective": 10548.38,
+       "objective_range": [
+        10384.5,
+        10833.0
+       ],
+       "share": 0.1529
+      },
+      "id": "69",
+      "name": "$69",
+      "objective": 5157.75,
+      "objective_range": [
+       4761.0,
+       5796.0
+      ],
+      "offer": "A meal kit at $69 a week",
+      "range": [
+       0.069,
+       0.084
+      ],
+      "rank": 3,
+      "share": 0.0748,
+      "undivided": {
+       "range": [
+        0.26,
+        0.29
+       ],
+       "share": 0.2825
+      },
+      "value": 69.0,
+      "values": {
+       "price": "$69"
+      },
+      "vs_reference": {
+       "difference": -0.1563,
+       "flag": "differs",
+       "range": [
+        -0.163,
+        -0.146
+       ]
+      }
+     }
+    ],
+    "segment_noise": 0.0139,
+    "segment_threshold": 0.05,
+    "success": "Yes",
+    "summary": "The share saying \"Yes\" falls from 23% at $49 to 7% at $69 (the model's estimate); any of the 3 prices could bring the most revenue.",
+    "threshold": 0.05,
+    "type": "experiment"
+   }
+  },
+  "market": {
+   "calls": [],
+   "default_level": "quick",
+   "planned": 12,
+   "result": {
+    "anchors": {
+     "start": {
+      "none": 0.7,
+      "ours": 0.1,
+      "them": 0.2
+     },
+     "start_by_segment": null,
+     "switching": null
+    },
+    "best": null,
+    "calls": {
+     "done": 12,
+     "failed": 0,
+     "planned": 12
+    },
+    "category": "Meal kits",
+    "cautions": [
+     {
+      "code": "prior_not_forecast",
+      "text": "An estimate, not a forecast: what follows from the model's view of how these people switch, played forward. It has not been checked against outcomes in this market."
+     },
+     {
+      "code": "switching_unanchored",
+      "text": "Switching is the model's estimate. Stated switching runs high; give the real share of an offer's customers who leave it in a month to anchor it."
+     },
+     {
+      "code": "price_sensitivity_overstated",
+      "text": "A scenario changes a price. In our test, asking about prices this way got the direction right but overstated how fast demand falls (1.2 to 1.4 times), and did not find the revenue-best price better than choosing the middle one; over many periods the overstatement compounds. No best scenario is named for revenue across prices, and every result is also shown with its differences halved."
+     }
+    ],
+    "complete": true,
+    "could_be_best": [
+     "as-today",
+     "cheaper"
+    ],
+    "draws_cover": "p_best and vs count paired draws of the transition shares and of who switches among the people: sampling noise only. They do not cover how strongly people really respond, which half_effect tests.",
+    "half_effect": {
+     "keep": 0.5,
+     "leader": "cheaper",
+     "objective": {
+      "as-today": {
+       "customer_share": {
+        "mean": 0.5432,
+        "offer": "ours",
+        "range": [
+         0.4994,
+         0.5947
+        ]
+       },
+       "customer_shares": [
+        {
+         "mean": 0.5432,
+         "name": "Ours",
+         "offer": "ours",
+         "range": [
+          0.4994,
+          0.5947
+         ]
+        },
+        {
+         "mean": 0.4568,
+         "name": "Them",
+         "offer": "them",
+         "range": [
+          0.4053,
+          0.5006
+         ]
+        }
+       ],
+       "end_shares": [
+        {
+         "mean": 0.2504,
+         "name": "Ours",
+         "offer": "ours",
+         "range": [
+          0.216,
+          0.2905
+         ]
+        },
+        {
+         "mean": 0.2101,
+         "name": "Them",
+         "offer": "them",
+         "range": [
+          0.1838,
+          0.239
+         ]
+        },
+        {
+         "mean": 0.5394,
+         "name": "none of these",
+         "offer": "none",
+         "range": [
+          0.5028,
+          0.5793
+         ]
+        }
+       ],
+       "range": [
+        216.0,
+        290.5
+       ],
+       "value": 250.44
+      },
+      "cheaper": {
+       "customer_share": {
+        "mean": 0.5591,
+        "offer": "ours",
+        "range": [
+         0.519,
+         0.6034
+        ]
+       },
+       "customer_shares": [
+        {
+         "mean": 0.5591,
+         "name": "Ours",
+         "offer": "ours",
+         "range": [
+          0.519,
+          0.6034
+         ]
+        },
+        {
+         "mean": 0.4409,
+         "name": "Them",
+         "offer": "them",
+         "range": [
+          0.3966,
+          0.481
+         ]
+        }
+       ],
+       "end_shares": [
+        {
+         "mean": 0.2513,
+         "name": "Ours",
+         "offer": "ours",
+         "range": [
+          0.2238,
+          0.2765
+         ]
+        },
+        {
+         "mean": 0.1976,
+         "name": "Them",
+         "offer": "them",
+         "range": [
+          0.1799,
+          0.218
+         ]
+        },
+        {
+         "mean": 0.5511,
+         "name": "none of these",
+         "offer": "none",
+         "range": [
+          0.5298,
+          0.5784
+         ]
+        }
+       ],
+       "range": [
+        223.8,
+        276.5
+       ],
+       "value": 251.26
+      }
+     },
+     "reference": "as-today"
+    },
+    "mark": {
+     "cells": [
+      [
+       0.273,
+       0.1867,
+       0.5403
+      ],
+      [
+       0.2307,
+       0.1876,
+       0.5817
+      ]
+     ],
+     "flags": [
+      "within_noise",
+      "within_noise"
+     ],
+     "weights": [
+      0.5,
+      0.5
+     ]
+    },
+    "model": [
+     {
+      "offers": [
+       {
+        "description": "",
+        "id": "ours",
+        "name": "Ours",
+        "ours": true,
+        "price": {
+         "amount": 10.0,
+         "currency": "",
+         "per": "month",
+         "text": "10 a month"
+        }
+       },
+       {
+        "description": "",
+        "id": "them",
+        "name": "Them",
+        "ours": false,
+        "price": {
+         "amount": null,
+         "currency": "",
+         "per": null,
+         "text": "$12"
+        }
+       }
+      ],
+      "regime": "r0",
+      "rows": [
+       {
+        "concentration": 400.0,
+        "elicited": [
+         0.05,
+         0.015,
+         0.935
+        ],
+        "fallback": false,
+        "from": "none",
+        "keys": [
+         "transition/r0-r1/a/none/r0",
+         "transition/r0-r1/a/none/r1"
+        ],
+        "range": [
+         [
+          0.05,
+          0.05
+         ],
+         [
+          0.01,
+          0.02
+         ],
+         [
+          0.93,
+          0.94
+         ]
+        ],
+        "reasons": [
+         "People who use none rarely start without a clear reason to.",
+         "Most stay with what they know unless the price gap is large."
+        ],
+        "segment": "a",
+        "to": [
+         "ours",
+         "them",
+         "none"
+        ],
+        "used": [
+         0.05,
+         0.015,
+         0.935
+        ]
+       },
+       {
+        "concentration": 400.0,
+        "elicited": [
+         0.875,
+         0.065,
+         0.06
+        ],
+        "fallback": false,
+        "from": "ours",
+        "keys": [
+         "transition/r0-r1/a/ours/r0",
+         "transition/r0-r1/a/ours/r1"
+        ],
+        "range": [
+         [
+          0.87,
+          0.88
+         ],
+         [
+          0.06,
+          0.07
+         ],
+         [
+          0.06,
+          0.06
+         ]
+        ],
+        "reasons": [
+         "Most stay with what they know unless the price gap is large.",
+         "A lower price pulls some people over, but habit keeps most where they are."
+        ],
+        "segment": "a",
+        "to": [
+         "ours",
+         "them",
+         "none"
+        ],
+        "used": [
+         0.875,
+         0.065,
+         0.06
+        ]
+       },
+       {
+        "concentration": 400.0,
+        "elicited": [
+         0.08,
+         0.9,
+         0.02
+        ],
+        "fallback": false,
+        "from": "them",
+        "keys": [
+         "transition/r0-r1/a/them/r0",
+         "transition/r0-r1/a/them/r1"
+        ],
+        "range": [
+         [
+          0.08,
+          0.08
+         ],
+         [
+          0.9,
+          0.9
+         ],
+         [
+          0.02,
+          0.02
+         ]
+        ],
+        "reasons": [
+         "A lower price pulls some people over, but habit keeps most where they are.",
+         "A lower price pulls some people over, but habit keeps most where they are."
+        ],
+        "segment": "a",
+        "to": [
+         "ours",
+         "them",
+         "none"
+        ],
+        "used": [
+         0.08,
+         0.9,
+         0.02
+        ]
+       },
+       {
+        "concentration": 400.0,
+        "elicited": [
+         0.06,
+         0.015,
+         0.925
+        ],
+        "fallback": false,
+        "from": "none",
+        "keys": [
+         "transition/r0-r1/b/none/r0",
+         "transition/r0-r1/b/none/r1"
+        ],
+        "range": [
+         [
+          0.06,
+          0.06
+         ],
+         [
+          0.01,
+          0.02
+         ],
+         [
+          0.92,
+          0.93
+         ]
+        ],
+        "reasons": [
+         "Most stay with what they know unless the price gap is large.",
+         "A lower price pulls some people over, but habit keeps most where they are."
+        ],
+        "segment": "b",
+        "to": [
+         "ours",
+         "them",
+         "none"
+        ],
+        "used": [
+         0.06,
+         0.015,
+         0.925
+        ]
+       },
+       {
+        "concentration": 400.0,
+        "elicited": [
+         0.88,
+         0.04,
+         0.08
+        ],
+        "fallback": false,
+        "from": "ours",
+        "keys": [
+         "transition/r0-r1/b/ours/r0",
+         "transition/r0-r1/b/ours/r1"
+        ],
+        "range": [
+         [
+          0.88,
+          0.88
+         ],
+         [
+          0.04,
+          0.04
+         ],
+         [
+          0.08,
+          0.08
+         ]
+        ],
+        "reasons": [
+         "A lower price pulls some people over, but habit keeps most where they are.",
+         "People who use none rarely start without a clear reason to."
+        ],
+        "segment": "b",
+        "to": [
+         "ours",
+         "them",
+         "none"
+        ],
+        "used": [
+         0.88,
+         0.04,
+         0.08
+        ]
+       },
+       {
+        "concentration": 400.0,
+        "elicited": [
+         0.06,
+         0.92,
+         0.02
+        ],
+        "fallback": false,
+        "from": "them",
+        "keys": [
+         "transition/r0-r1/b/them/r0",
+         "transition/r0-r1/b/them/r1"
+        ],
+        "range": [
+         [
+          0.06,
+          0.06
+         ],
+         [
+          0.92,
+          0.92
+         ],
+         [
+          0.02,
+          0.02
+         ]
+        ],
+        "reasons": [
+         "Most stay with what they know unless the price gap is large.",
+         "Most stay with what they know unless the price gap is large."
+        ],
+        "segment": "b",
+        "to": [
+         "ours",
+         "them",
+         "none"
+        ],
+        "used": [
+         0.06,
+         0.92,
+         0.02
+        ]
+       }
+      ]
+     },
+     {
+      "offers": [
+       {
+        "description": "",
+        "id": "ours",
+        "name": "Ours",
+        "ours": true,
+        "price": {
+         "amount": 8.0,
+         "currency": "",
+         "per": "month",
+         "text": "8 a month"
+        }
+       },
+       {
+        "description": "",
+        "id": "them",
+        "name": "Them",
+        "ours": false,
+        "price": {
+         "amount": null,
+         "currency": "",
+         "per": null,
+         "text": "$12"
+        }
+       }
+      ],
+      "regime": "r1",
+      "rows": [
+       {
+        "concentration": 278.0,
+        "elicited": [
+         0.06,
+         0.01,
+         0.93
+        ],
+        "fallback": false,
+        "from": "none",
+        "keys": [
+         "transition/r0-r1/a/none/r0",
+         "transition/r0-r1/a/none/r1"
+        ],
+        "range": [
+         [
+          0.06,
+          0.06
+         ],
+         [
+          0.0,
+          0.02
+         ],
+         [
+          0.92,
+          0.94
+         ]
+        ],
+        "reasons": [
+         "People who use none rarely start without a clear reason to.",
+         "Most stay with what they know unless the price gap is large."
+        ],
+        "segment": "a",
+        "to": [
+         "ours",
+         "them",
+         "none"
+        ],
+        "used": [
+         0.06,
+         0.01,
+         0.93
+        ]
+       },
+       {
+        "concentration": 400.0,
+        "elicited": [
+         0.875,
+         0.055,
+         0.07
+        ],
+        "fallback": false,
+        "from": "ours",
+        "keys": [
+         "transition/r0-r1/a/ours/r0",
+         "transition/r0-r1/a/ours/r1"
+        ],
+        "range": [
+         [
+          0.87,
+          0.88
+         ],
+         [
+          0.05,
+          0.06
+         ],
+         [
+          0.07,
+          0.07
+         ]
+        ],
+        "reasons": [
+         "Most stay with what they know unless the price gap is large.",
+         "A lower price pulls some people over, but habit keeps most where they are."
+        ],
+        "segment": "a",
+        "to": [
+         "ours",
+         "them",
+         "none"
+        ],
+        "used": [
+         0.875,
+         0.055,
+         0.07
+        ]
+       },
+       {
+        "concentration": 400.0,
+        "elicited": [
+         0.095,
+         0.895,
+         0.01
+        ],
+        "fallback": false,
+        "from": "them",
+        "keys": [
+         "transition/r0-r1/a/them/r0",
+         "transition/r0-r1/a/them/r1"
+        ],
+        "range": [
+         [
+          0.09,
+          0.1
+         ],
+         [
+          0.89,
+          0.9
+         ],
+         [
+          0.01,
+          0.01
+         ]
+        ],
+        "reasons": [
+         "A lower price pulls some people over, but habit keeps most where they are.",
+         "A lower price pulls some people over, but habit keeps most where they are."
+        ],
+        "segment": "a",
+        "to": [
+         "ours",
+         "them",
+         "none"
+        ],
+        "used": [
+         0.095,
+         0.895,
+         0.01
+        ]
+       },
+       {
+        "concentration": 244.1,
+        "elicited": [
+         0.05,
+         0.01,
+         0.94
+        ],
+        "fallback": false,
+        "from": "none",
+        "keys": [
+         "transition/r0-r1/b/none/r0",
+         "transition/r0-r1/b/none/r1"
+        ],
+        "range": [
+         [
+          0.04,
+          0.06
+         ],
+         [
+          0.01,
+          0.01
+         ],
+         [
+          0.93,
+          0.95
+         ]
+        ],
+        "reasons": [
+         "Most stay with what they know unless the price gap is large.",
+         "A lower price pulls some people over, but habit keeps most where they are."
+        ],
+        "segment": "b",
+        "to": [
+         "ours",
+         "them",
+         "none"
+        ],
+        "used": [
+         0.05,
+         0.01,
+         0.94
+        ]
+       },
+       {
+        "concentration": 400.0,
+        "elicited": [
+         0.875,
+         0.035,
+         0.09
+        ],
+        "fallback": false,
+        "from": "ours",
+        "keys": [
+         "transition/r0-r1/b/ours/r0",
+         "transition/r0-r1/b/ours/r1"
+        ],
+        "range": [
+         [
+          0.87,
+          0.88
+         ],
+         [
+          0.03,
+          0.04
+         ],
+         [
+          0.09,
+          0.09
+         ]
+        ],
+        "reasons": [
+         "A lower price pulls some people over, but habit keeps most where they are.",
+         "People who use none rarely start without a clear reason to."
+        ],
+        "segment": "b",
+        "to": [
+         "ours",
+         "them",
+         "none"
+        ],
+        "used": [
+         0.875,
+         0.035,
+         0.09
+        ]
+       },
+       {
+        "concentration": 340.8,
+        "elicited": [
+         0.055,
+         0.92,
+         0.025
+        ],
+        "fallback": false,
+        "from": "them",
+        "keys": [
+         "transition/r0-r1/b/them/r0",
+         "transition/r0-r1/b/them/r1"
+        ],
+        "range": [
+         [
+          0.05,
+          0.06
+         ],
+         [
+          0.91,
+          0.93
+         ],
+         [
+          0.02,
+          0.03
+         ]
+        ],
+        "reasons": [
+         "Most stay with what they know unless the price gap is large.",
+         "Most stay with what they know unless the price gap is large."
+        ],
+        "segment": "b",
+        "to": [
+         "ours",
+         "them",
+         "none"
+        ],
+        "used": [
+         0.055,
+         0.92,
+         0.025
+        ]
+       }
+      ]
+     }
+    ],
+    "names": {
+     "none": "none of these",
+     "ours": "Ours",
+     "them": "Them"
+    },
+    "objective": {
+     "at": "end",
+     "metric": "customers",
+     "offer": "ours"
+    },
+    "per": null,
+    "period": "month",
+    "periods": 6,
+    "population": {
+     "description": "",
+     "name": "Cooks",
+     "segments": [
+      {
+       "id": "a",
+       "name": "A",
+       "weight": 0.5
+      },
+      {
+       "id": "b",
+       "name": "B",
+       "weight": 0.5
+      }
+     ]
+    },
+    "prompt_version": "2026-12-03.2",
+    "scenarios": [
+     {
+      "by_segment": [
+       {
+        "customers": {
+         "none": [
+          350.0,
+          332.46,
+          317.62,
+          304.98,
+          292.74,
+          283.66,
+          273.64
+         ],
+         "ours": [
+          50.0,
+          68.02,
+          83.24,
+          94.54,
+          104.7,
+          112.16,
+          120.92
+         ],
+         "them": [
+          100.0,
+          99.52,
+          99.14,
+          100.48,
+          102.56,
+          104.18,
+          105.44
+         ]
+        },
+        "id": "a",
+        "name": "A"
+       },
+       {
+        "customers": {
+         "none": [
+          350.0,
+          327.56,
+          310.44,
+          295.68,
+          283.94,
+          274.1,
+          265.8
+         ],
+         "ours": [
+          50.0,
+          72.12,
+          88.68,
+          103.08,
+          113.02,
+          122.4,
+          129.52
+         ],
+         "them": [
+          100.0,
+          100.32,
+          100.88,
+          101.24,
+          103.04,
+          103.5,
+          104.68
+         ]
+        },
+        "id": "b",
+        "name": "B"
+       }
+      ],
+      "changes": [],
+      "customer_share": {
+       "mean": 0.5432,
+       "offer": "ours",
+       "range": [
+        0.4994,
+        0.5947
+       ]
+      },
+      "customer_shares": [
+       {
+        "mean": 0.5432,
+        "name": "Ours",
+        "offer": "ours",
+        "range": [
+         0.4994,
+         0.5947
+        ]
+       },
+       {
+        "mean": 0.4568,
+        "name": "Them",
+        "offer": "them",
+        "range": [
+         0.4053,
+         0.5006
+        ]
+       }
+      ],
+      "end_shares": [
+       {
+        "mean": 0.2504,
+        "name": "Ours",
+        "offer": "ours",
+        "range": [
+         0.216,
+         0.2905
+        ]
+       },
+       {
+        "mean": 0.2101,
+        "name": "Them",
+        "offer": "them",
+        "range": [
+         0.1838,
+         0.239
+        ]
+       },
+       {
+        "mean": 0.5394,
+        "name": "none of these",
+        "offer": "none",
+        "range": [
+         0.5028,
+         0.5793
+        ]
+       }
+      ],
+      "id": "as-today",
+      "journeys": [
+       {
+        "end": "none",
+        "segment": "a",
+        "start": "none",
+        "steps": []
+       },
+       {
+        "end": "ours",
+        "segment": "a",
+        "start": "them",
+        "steps": [
+         {
+          "from": "them",
+          "period": 5,
+          "to": "ours",
+          "why": "A lower price pulls some people over, but habit keeps most where they are."
+         }
+        ]
+       },
+       {
+        "end": "ours",
+        "segment": "b",
+        "start": "none",
+        "steps": [
+         {
+          "from": "none",
+          "period": 6,
+          "to": "ours",
+          "why": "Most stay with what they know unless the price gap is large."
+         }
+        ]
+       },
+       {
+        "end": "none",
+        "segment": "a",
+        "start": "them",
+        "steps": [
+         {
+          "from": "them",
+          "period": 2,
+          "to": "ours",
+          "why": "A lower price pulls some people over, but habit keeps most where they are."
+         },
+         {
+          "from": "ours",
+          "period": 4,
+          "to": "none",
+          "why": "Most stay with what they know unless the price gap is large."
+         }
+        ]
+       },
+       {
+        "end": "ours",
+        "segment": "b",
+        "start": "none",
+        "steps": [
+         {
+          "from": "none",
+          "period": 2,
+          "to": "ours",
+          "why": "Most stay with what they know unless the price gap is large."
+         }
+        ]
+       },
+       {
+        "end": "ours",
+        "segment": "b",
+        "start": "them",
+        "steps": [
+         {
+          "from": "them",
+          "period": 5,
+          "to": "ours",
+          "why": "Most stay with what they know unless the price gap is large."
+         }
+        ]
+       },
+       {
+        "end": "none",
+        "segment": "a",
+        "start": "none",
+        "steps": []
+       },
+       {
+        "end": "them",
+        "segment": "a",
+        "start": "them",
+        "steps": []
+       },
+       {
+        "end": "them",
+        "segment": "a",
+        "start": "none",
+        "steps": [
+         {
+          "from": "none",
+          "period": 2,
+          "to": "them",
+          "why": "People who use none rarely start without a clear reason to."
+         }
+        ]
+       },
+       {
+        "end": "none",
+        "segment": "b",
+        "start": "none",
+        "steps": [
+         {
+          "from": "none",
+          "period": 2,
+          "to": "ours",
+          "why": "Most stay with what they know unless the price gap is large."
+         },
+         {
+          "from": "ours",
+          "period": 4,
+          "to": "none",
+          "why": "A lower price pulls some people over, but habit keeps most where they are."
+         }
+        ]
+       },
+       {
+        "end": "them",
+        "segment": "b",
+        "start": "them",
+        "steps": []
+       },
+       {
+        "end": "ours",
+        "segment": "b",
+        "start": "ours",
+        "steps": []
+       },
+       {
+        "end": "ours",
+        "segment": "a",
+        "start": "none",
+        "steps": [
+         {
+          "from": "none",
+          "period": 2,
+          "to": "ours",
+          "why": "People who use none rarely start without a clear reason to."
+         }
+        ]
+       },
+       {
+        "end": "them",
+        "segment": "a",
+        "start": "none",
+        "steps": [
+         {
+          "from": "none",
+          "period": 2,
+          "to": "them",
+          "why": "People who use none rarely start without a clear reason to."
+         }
+        ]
+       },
+       {
+        "end": "none",
+        "segment": "b",
+        "start": "none",
+        "steps": []
+       },
+       {
+        "end": "none",
+        "segment": "a",
+        "start": "none",
+        "steps": []
+       },
+       {
+        "end": "none",
+        "segment": "b",
+        "start": "none",
+        "steps": []
+       },
+       {
+        "end": "them",
+        "segment": "b",
+        "start": "them",
+        "steps": []
+       },
+       {
+        "end": "them",
+        "segment": "a",
+        "start": "them",
+        "steps": []
+       },
+       {
+        "end": "ours",
+        "segment": "a",
+        "start": "none",
+        "steps": [
+         {
+          "from": "none",
+          "period": 5,
+          "to": "ours",
+          "why": "People who use none rarely start without a clear reason to."
+         }
+        ]
+       }
+      ],
+      "name": "As today",
+      "objective": {
+       "p_best": 0.6,
+       "range": [
+        216.0,
+        290.5
+       ],
+       "value": 250.44
+      },
+      "regimes": [
+       "r0"
+      ],
+      "series": [
+       {
+        "customers": {
+         "mean": [
+          100.0,
+          140.14,
+          171.92,
+          197.62,
+          217.72,
+          234.56,
+          250.44
+         ],
+         "p10": [
+          100.0,
+          128.0,
+          152.0,
+          175.8,
+          187.0,
+          204.0,
+          216.0
+         ],
+         "p90": [
+          100.0,
+          150.0,
+          186.0,
+          216.1,
+          239.4,
+          264.0,
+          290.5
+         ]
+        },
+        "name": "Ours",
+        "offer": "ours",
+        "revenue": {
+         "mean": [
+          1000.0,
+          1401.4,
+          1719.2,
+          1976.2,
+          2177.2,
+          2345.6,
+          2504.4
+         ],
+         "p10": [
+          1000.0,
+          1280.0,
+          1520.0,
+          1758.0,
+          1870.0,
+          2040.0,
+          2160.0
+         ],
+         "p90": [
+          1000.0,
+          1500.0,
+          1860.0,
+          2161.0,
+          2394.0,
+          2640.0,
+          2905.0
+         ]
+        },
+        "share": {
+         "mean": [
+          0.3333,
+          0.4119,
+          0.4617,
+          0.4941,
+          0.5136,
+          0.5296,
+          0.5432
+         ],
+         "p10": [
+          0.3333,
+          0.3914,
+          0.4277,
+          0.4567,
+          0.4671,
+          0.4773,
+          0.4994
+         ],
+         "p90": [
+          0.3333,
+          0.4349,
+          0.4986,
+          0.531,
+          0.5514,
+          0.5741,
+          0.5947
+         ]
+        }
+       },
+       {
+        "customers": {
+         "mean": [
+          200.0,
+          199.84,
+          200.02,
+          201.72,
+          205.6,
+          207.68,
+          210.12
+         ],
+         "p10": [
+          200.0,
+          194.0,
+          189.0,
+          185.9,
+          186.9,
+          186.9,
+          183.8
+         ],
+         "p90": [
+          200.0,
+          208.0,
+          211.0,
+          215.3,
+          225.1,
+          233.0,
+          239.0
+         ]
+        },
+        "name": "Them",
+        "offer": "them",
+        "share": {
+         "mean": [
+          0.6667,
+          0.5881,
+          0.5383,
+          0.5059,
+          0.4864,
+          0.4704,
+          0.4568
+         ],
+         "p10": [
+          0.6667,
+          0.5651,
+          0.5014,
+          0.469,
+          0.4486,
+          0.4259,
+          0.4053
+         ],
+         "p90": [
+          0.6667,
+          0.6086,
+          0.5723,
+          0.5433,
+          0.5329,
+          0.5227,
+          0.5006
+         ]
+        }
+       },
+       {
+        "customers": {
+         "mean": [
+          700.0,
+          660.02,
+          628.06,
+          600.66,
+          576.68,
+          557.76,
+          539.44
+         ],
+         "p10": [
+          700.0,
+          650.9,
+          612.8,
+          579.8,
+          549.4,
+          526.3,
+          502.8
+         ],
+         "p90": [
+          700.0,
+          673.1,
+          647.2,
+          628.2,
+          606.0,
+          591.2,
+          579.3
+         ]
+        },
+        "name": "none of these",
+        "offer": "none"
+       }
+      ],
+      "vs": {
+       "cheaper": 0.6
+      }
+     },
+     {
+      "by_segment": [
+       {
+        "customers": {
+         "none": [
+          350.0,
+          332.46,
+          315.46,
+          302.04,
+          289.88,
+          280.1,
+          270.16
+         ],
+         "ours": [
+          50.0,
+          68.02,
+          89.36,
+          104.4,
+          117.08,
+          126.26,
+          136.48
+         ],
+         "them": [
+          100.0,
+          99.52,
+          95.18,
+          93.56,
+          93.04,
+          93.64,
+          93.36
+         ]
+        },
+        "id": "a",
+        "name": "A"
+       },
+       {
+        "customers": {
+         "none": [
+          350.0,
+          327.56,
+          316.52,
+          307.46,
+          301.06,
+          295.42,
+          290.86
+         ],
+         "ours": [
+          50.0,
+          72.12,
+          85.06,
+          96.08,
+          103.1,
+          110.06,
+          115.36
+         ],
+         "them": [
+          100.0,
+          100.32,
+          98.42,
+          96.46,
+          95.84,
+          94.52,
+          93.78
+         ]
+        },
+        "id": "b",
+        "name": "B"
+       }
+      ],
+      "changes": [
+       {
+        "at": 2,
+        "offer": "ours",
+        "set": {
+         "price": {
+          "amount": 8.0,
+          "currency": "",
+          "per": "month",
+          "text": "8 a month"
+         }
+        }
+       }
+      ],
+      "customer_share": {
+       "mean": 0.5729,
+       "offer": "ours",
+       "range": [
+        0.5248,
+        0.6176
+       ]
+      },
+      "customer_shares": [
+       {
+        "mean": 0.5729,
+        "name": "Ours",
+        "offer": "ours",
+        "range": [
+         0.5248,
+         0.6176
+        ]
+       },
+       {
+        "mean": 0.4271,
+        "name": "Them",
+        "offer": "them",
+        "range": [
+         0.3824,
+         0.4752
+        ]
+       }
+      ],
+      "end_shares": [
+       {
+        "mean": 0.2518,
+        "name": "Ours",
+        "offer": "ours",
+        "range": [
+         0.2202,
+         0.2853
+        ]
+       },
+       {
+        "mean": 0.1871,
+        "name": "Them",
+        "offer": "them",
+        "range": [
+         0.1649,
+         0.2099
+        ]
+       },
+       {
+        "mean": 0.561,
+        "name": "none of these",
+        "offer": "none",
+        "range": [
+         0.5259,
+         0.6062
+        ]
+       }
+      ],
+      "id": "cheaper",
+      "journeys": [
+       {
+        "end": "none",
+        "segment": "a",
+        "start": "none",
+        "steps": []
+       },
+       {
+        "end": "ours",
+        "segment": "a",
+        "start": "them",
+        "steps": [
+         {
+          "from": "them",
+          "period": 5,
+          "to": "ours",
+          "why": "A lower price pulls some people over, but habit keeps most where they are."
+         }
+        ]
+       },
+       {
+        "end": "ours",
+        "segment": "b",
+        "start": "none",
+        "steps": [
+         {
+          "from": "none",
+          "period": 6,
+          "to": "ours",
+          "why": "Most stay with what they know unless the price gap is large."
+         }
+        ]
+       },
+       {
+        "end": "none",
+        "segment": "a",
+        "start": "them",
+        "steps": [
+         {
+          "from": "them",
+          "period": 2,
+          "to": "ours",
+          "why": "A lower price pulls some people over, but habit keeps most where they are."
+         },
+         {
+          "from": "ours",
+          "period": 4,
+          "to": "none",
+          "why": "Most stay with what they know unless the price gap is large."
+         }
+        ]
+       },
+       {
+        "end": "them",
+        "segment": "b",
+        "start": "none",
+        "steps": [
+         {
+          "from": "none",
+          "period": 2,
+          "to": "them",
+          "why": "Most stay with what they know unless the price gap is large."
+         }
+        ]
+       },
+       {
+        "end": "ours",
+        "segment": "b",
+        "start": "them",
+        "steps": [
+         {
+          "from": "them",
+          "period": 5,
+          "to": "ours",
+          "why": "Most stay with what they know unless the price gap is large."
+         }
+        ]
+       },
+       {
+        "end": "none",
+        "segment": "a",
+        "start": "none",
+        "steps": []
+       },
+       {
+        "end": "them",
+        "segment": "a",
+        "start": "them",
+        "steps": []
+       },
+       {
+        "end": "ours",
+        "segment": "a",
+        "start": "none",
+        "steps": [
+         {
+          "from": "none",
+          "period": 2,
+          "to": "ours",
+          "why": "People who use none rarely start without a clear reason to."
+         }
+        ]
+       },
+       {
+        "end": "none",
+        "segment": "b",
+        "start": "none",
+        "steps": [
+         {
+          "from": "none",
+          "period": 2,
+          "to": "ours",
+          "why": "Most stay with what they know unless the price gap is large."
+         },
+         {
+          "from": "ours",
+          "period": 4,
+          "to": "none",
+          "why": "A lower price pulls some people over, but habit keeps most where they are."
+         }
+        ]
+       },
+       {
+        "end": "them",
+        "segment": "b",
+        "start": "them",
+        "steps": []
+       },
+       {
+        "end": "ours",
+        "segment": "b",
+        "start": "ours",
+        "steps": []
+       },
+       {
+        "end": "ours",
+        "segment": "a",
+        "start": "none",
+        "steps": [
+         {
+          "from": "none",
+          "period": 2,
+          "to": "ours",
+          "why": "People who use none rarely start without a clear reason to."
+         }
+        ]
+       },
+       {
+        "end": "them",
+        "segment": "a",
+        "start": "none",
+        "steps": [
+         {
+          "from": "none",
+          "period": 2,
+          "to": "them",
+          "why": "People who use none rarely start without a clear reason to."
+         }
+        ]
+       },
+       {
+        "end": "none",
+        "segment": "b",
+        "start": "none",
+        "steps": []
+       },
+       {
+        "end": "none",
+        "segment": "a",
+        "start": "none",
+        "steps": []
+       },
+       {
+        "end": "none",
+        "segment": "b",
+        "start": "none",
+        "steps": []
+       },
+       {
+        "end": "them",
+        "segment": "b",
+        "start": "them",
+        "steps": []
+       },
+       {
+        "end": "them",
+        "segment": "a",
+        "start": "them",
+        "steps": []
+       },
+       {
+        "end": "ours",
+        "segment": "a",
+        "start": "none",
+        "steps": [
+         {
+          "from": "none",
+          "period": 5,
+          "to": "ours",
+          "why": "People who use none rarely start without a clear reason to."
+         }
+        ]
+       }
+      ],
+      "name": "Cheaper",
+      "objective": {
+       "p_best": 0.4,
+       "range": [
+        220.2,
+        285.3
+       ],
+       "value": 251.84
+      },
+      "regimes": [
+       "r0",
+       "r1"
+      ],
+      "series": [
+       {
+        "customers": {
+         "mean": [
+          100.0,
+          140.14,
+          174.42,
+          200.48,
+          220.18,
+          236.32,
+          251.84
+         ],
+         "p10": [
+          100.0,
+          128.0,
+          157.8,
+          176.9,
+          194.7,
+          203.7,
+          220.2
+         ],
+         "p90": [
+          100.0,
+          150.0,
+          189.3,
+          221.1,
+          246.2,
+          266.0,
+          285.3
+         ]
+        },
+        "name": "Ours",
+        "offer": "ours",
+        "revenue": {
+         "mean": [
+          1000.0,
+          1401.4,
+          1395.36,
+          1603.84,
+          1761.44,
+          1890.56,
+          2014.72
+         ],
+         "p10": [
+          1000.0,
+          1280.0,
+          1262.4,
+          1415.2,
+          1557.6,
+          1629.6,
+          1761.6
+         ],
+         "p90": [
+          1000.0,
+          1500.0,
+          1514.4,
+          1768.8,
+          1969.6,
+          2128.0,
+          2282.4
+         ]
+        },
+        "share": {
+         "mean": [
+          0.3333,
+          0.4119,
+          0.4735,
+          0.5127,
+          0.5375,
+          0.5562,
+          0.5729
+         ],
+         "p10": [
+          0.3333,
+          0.3914,
+          0.4441,
+          0.4769,
+          0.4981,
+          0.5154,
+          0.5248
+         ],
+         "p90": [
+          0.3333,
+          0.4349,
+          0.5029,
+          0.5444,
+          0.5742,
+          0.5954,
+          0.6176
+         ]
+        }
+       },
+       {
+        "customers": {
+         "mean": [
+          200.0,
+          199.84,
+          193.6,
+          190.02,
+          188.88,
+          188.16,
+          187.14
+         ],
+         "p10": [
+          200.0,
+          194.0,
+          183.9,
+          176.9,
+          170.9,
+          168.5,
+          164.9
+         ],
+         "p90": [
+          200.0,
+          208.0,
+          206.0,
+          202.5,
+          206.1,
+          208.1,
+          209.9
+         ]
+        },
+        "name": "Them",
+        "offer": "them",
+        "share": {
+         "mean": [
+          0.6667,
+          0.5881,
+          0.5265,
+          0.4873,
+          0.4625,
+          0.4438,
+          0.4271
+         ],
+         "p10": [
+          0.6667,
+          0.5651,
+          0.4971,
+          0.4556,
+          0.4258,
+          0.4046,
+          0.3824
+         ],
+         "p90": [
+          0.6667,
+          0.6086,
+          0.5559,
+          0.5231,
+          0.5019,
+          0.4846,
+          0.4752
+         ]
+        }
+       },
+       {
+        "customers": {
+         "mean": [
+          700.0,
+          660.02,
+          631.98,
+          609.5,
+          590.94,
+          575.52,
+          561.02
+         ],
+         "p10": [
+          700.0,
+          650.9,
+          614.8,
+          587.8,
+          561.9,
+          548.5,
+          525.9
+         ],
+         "p90": [
+          700.0,
+          673.1,
+          652.1,
+          639.1,
+          622.6,
+          609.4,
+          606.2
+         ]
+        },
+        "name": "none of these",
+        "offer": "none"
+       }
+      ],
+      "vs": {
+       "as-today": 0.4
+      }
+     }
+    ],
+    "simulated": {
+     "method": "people",
+     "note": "People are drawn among the 1,000 given, so the ranges include who happens to switch as well as how much the model's repeated answers differ."
+    },
+    "size": 1000,
+    "states": [
+     "ours",
+     "them",
+     "none"
+    ],
+    "summary": "Under \"Cheaper\", Ours ends with 57% of customers against 54% under \"As today\" (the model's estimate), a difference within the run's sampling noise.",
+    "type": "market"
+   }
+  },
+  "one_question": {
+   "calls": [
+    {
+     "completion_tokens": 4,
+     "error": null,
+     "key": "shares/q1/all/r0",
+     "kind": "shares",
+     "parsed": {
+      "shares": [
+       0.36,
+       0.64
+      ]
+     },
+     "prompt_tokens": 89,
+     "reply": "{\"1\": 36, \"2\": 64}",
+     "status": "done",
+     "system": "(the system prompt)",
+     "user": "(the prompt for shares/q1/all/r0)"
+    },
+    {
+     "completion_tokens": 4,
+     "error": null,
+     "key": "shares/q1/all/r1",
+     "kind": "shares",
+     "parsed": {
+      "shares": [
+       0.38,
+       0.62
+      ]
+     },
+     "prompt_tokens": 89,
+     "reply": "{\"1\": 62, \"2\": 38}",
+     "status": "done",
+     "system": "(the system prompt)",
+     "user": "(the prompt for shares/q1/all/r1)"
+    },
+    {
+     "completion_tokens": 4,
+     "error": null,
+     "key": "shares/q1/seg/deal-hunters/r0",
+     "kind": "shares",
+     "parsed": {
+      "shares": [
+       0.87,
+       0.13
+      ]
+     },
+     "prompt_tokens": 148,
+     "reply": "{\"1\": 87, \"2\": 13}",
+     "status": "done",
+     "system": "(the system prompt)",
+     "user": "(the prompt for shares/q1/seg/deal-hunters/r0)"
+    },
+    {
+     "completion_tokens": 4,
+     "error": null,
+     "key": "shares/q1/seg/deal-hunters/r1",
+     "kind": "shares",
+     "parsed": {
+      "shares": [
+       0.89,
+       0.11
+      ]
+     },
+     "prompt_tokens": 148,
+     "reply": "{\"1\": 11, \"2\": 89}",
+     "status": "done",
+     "system": "(the system prompt)",
+     "user": "(the prompt for shares/q1/seg/deal-hunters/r1)"
+    },
+    {
+     "completion_tokens": 4,
+     "error": null,
+     "key": "shares/q1/seg/convenience-buyers/r0",
+     "kind": "shares",
+     "parsed": {
+      "shares": [
+       0.37,
+       0.63
+      ]
+     },
+     "prompt_tokens": 146,
+     "reply": "{\"1\": 37, \"2\": 63}",
+     "status": "done",
+     "system": "(the system prompt)",
+     "user": "(the prompt for shares/q1/seg/convenience-buyers/r0)"
+    },
+    {
+     "completion_tokens": 4,
+     "error": null,
+     "key": "shares/q1/seg/convenience-buyers/r1",
+     "kind": "shares",
+     "parsed": {
+      "shares": [
+       0.4,
+       0.6
+      ]
+     },
+     "prompt_tokens": 146,
+     "reply": "{\"1\": 60, \"2\": 40}",
+     "status": "done",
+     "system": "(the system prompt)",
+     "user": "(the prompt for shares/q1/seg/convenience-buyers/r1)"
+    },
+    {
+     "completion_tokens": 4,
+     "error": null,
+     "key": "shares/q1/seg/careful-researchers/r0",
+     "kind": "shares",
+     "parsed": {
+      "shares": [
+       0.09,
+       0.91
+      ]
+     },
+     "prompt_tokens": 151,
+     "reply": "{\"1\": 9, \"2\": 91}",
+     "status": "done",
+     "system": "(the system prompt)",
+     "user": "(the prompt for shares/q1/seg/careful-researchers/r0)"
+    },
+    {
+     "completion_tokens": 4,
+     "error": null,
+     "key": "shares/q1/seg/careful-researchers/r1",
+     "kind": "shares",
+     "parsed": {
+      "shares": [
+       0.11,
+       0.89
+      ]
+     },
+     "prompt_tokens": 151,
+     "reply": "{\"1\": 89, \"2\": 11}",
+     "status": "done",
+     "system": "(the system prompt)",
+     "user": "(the prompt for shares/q1/seg/careful-researchers/r1)"
+    },
+    {
+     "completion_tokens": 4,
+     "error": null,
+     "key": "shares/q1/seg/occasional-buyers/r0",
+     "kind": "shares",
+     "parsed": {
+      "shares": [
+       0.93,
+       0.07
+      ]
+     },
+     "prompt_tokens": 152,
+     "reply": "{\"1\": 93, \"2\": 7}",
+     "status": "done",
+     "system": "(the system prompt)",
+     "user": "(the prompt for shares/q1/seg/occasional-buyers/r0)"
+    },
+    {
+     "completion_tokens": 4,
+     "error": null,
+     "key": "shares/q1/seg/occasional-buyers/r1",
+     "kind": "shares",
+     "parsed": {
+      "shares": [
+       0.96,
+       0.04
+      ]
+     },
+     "prompt_tokens": 152,
+     "reply": "{\"1\": 4, \"2\": 96}",
+     "status": "done",
+     "system": "(the system prompt)",
+     "user": "(the prompt for shares/q1/seg/occasional-buyers/r1)"
+    },
+    {
+     "completion_tokens": 29,
+     "error": null,
+     "key": "voice/deal-hunters/0",
+     "kind": "voice",
+     "parsed": {
+      "answers": {
+       "q1": {
+        "answer": 0,
+        "why": "It depends on details I haven't seen yet."
+       }
+      },
+      "errors": [],
+      "who": "Vera, 23, student"
+     },
+     "prompt_tokens": 731,
+     "reply": "{\"who\": \"Vera, 23, student\", \"answers\": {\"q1\": {\"answer\": \"yes\", \"why\": \"It depends on details I haven't seen yet.\"}}}",
+     "status": "done",
+     "system": "(the system prompt)",
+     "user": "(the prompt for voice/deal-hunters/0)"
+    },
+    {
+     "completion_tokens": 31,
+     "error": null,
+     "key": "voice/deal-hunters/1",
+     "kind": "voice",
+     "parsed": {
+      "answers": {
+       "q1": {
+        "answer": 1,
+        "why": "It fits what I care about most right now."
+       }
+      },
+      "errors": [],
+      "who": "Walt, 61, retired teacher"
+     },
+     "prompt_tokens": 727,
+     "reply": "{\"who\": \"Walt, 61, retired teacher\", \"answers\": {\"q1\": {\"answer\": \"no\", \"why\": \"It fits what I care about most right now.\"}}}",
+     "status": "done",
+     "system": "(the system prompt)",
+     "user": "(the prompt for voice/deal-hunters/1)"
+    },
+    {
+     "completion_tokens": 31,
+     "error": null,
+     "key": "voice/convenience-buyers/0",
+     "kind": "voice",
+     "parsed": {
+      "answers": {
+       "q1": {
+        "answer": 1,
+        "why": "It fits what I care about most right now."
+       }
+      },
+      "errors": [],
+      "who": "Omar, 34, operations lead"
+     },
+     "prompt_tokens": 729,
+     "reply": "{\"who\": \"Omar, 34, operations lead\", \"answers\": {\"q1\": {\"answer\": \"no\", \"why\": \"It fits what I care about most right now.\"}}}",
+     "status": "done",
+     "system": "(the system prompt)",
+     "user": "(the prompt for voice/convenience-buyers/0)"
+    },
+    {
+     "completion_tokens": 30,
+     "error": null,
+     "key": "voice/convenience-buyers/1",
+     "kind": "voice",
+     "parsed": {
+      "answers": {
+       "q1": {
+        "answer": 0,
+        "why": "It depends on details I haven't seen yet."
+       }
+      },
+      "errors": [],
+      "who": "Fatima, 41, shop owner"
+     },
+     "prompt_tokens": 725,
+     "reply": "{\"who\": \"Fatima, 41, shop owner\", \"answers\": {\"q1\": {\"answer\": \"yes\", \"why\": \"It depends on details I haven't seen yet.\"}}}",
+     "status": "done",
+     "system": "(the system prompt)",
+     "user": "(the prompt for voice/convenience-buyers/1)"
+    },
+    {
+     "completion_tokens": 31,
+     "error": null,
+     "key": "voice/careful-researchers/0",
+     "kind": "voice",
+     "parsed": {
+      "answers": {
+       "q1": {
+        "answer": 1,
+        "why": "That's roughly how I'd react, given my budget."
+       }
+      },
+      "errors": [],
+      "who": "Maya, 41, shop owner"
+     },
+     "prompt_tokens": 734,
+     "reply": "{\"who\": \"Maya, 41, shop owner\", \"answers\": {\"q1\": {\"answer\": \"no\", \"why\": \"That's roughly how I'd react, given my budget.\"}}}",
+     "status": "done",
+     "system": "(the system prompt)",
+     "user": "(the prompt for voice/careful-researchers/0)"
+    },
+    {
+     "completion_tokens": 31,
+     "error": null,
+     "key": "voice/careful-researchers/1",
+     "kind": "voice",
+     "parsed": {
+      "answers": {
+       "q1": {
+        "answer": 1,
+        "why": "I like the idea, but I'm careful with new things."
+       }
+      },
+      "errors": [],
+      "who": "Joe, 38, accountant"
+     },
+     "prompt_tokens": 730,
+     "reply": "{\"who\": \"Joe, 38, accountant\", \"answers\": {\"q1\": {\"answer\": \"no\", \"why\": \"I like the idea, but I'm careful with new things.\"}}}",
+     "status": "done",
+     "system": "(the system prompt)",
+     "user": "(the prompt for voice/careful-researchers/1)"
+    },
+    {
+     "completion_tokens": 31,
+     "error": null,
+     "key": "voice/occasional-buyers/0",
+     "kind": "voice",
+     "parsed": {
+      "answers": {
+       "q1": {
+        "answer": 0,
+        "why": "That's roughly how I'd react, given my budget."
+       }
+      },
+      "errors": [],
+      "who": "Rosa, 38, accountant"
+     },
+     "prompt_tokens": 735,
+     "reply": "{\"who\": \"Rosa, 38, accountant\", \"answers\": {\"q1\": {\"answer\": \"yes\", \"why\": \"That's roughly how I'd react, given my budget.\"}}}",
+     "status": "done",
+     "system": "(the system prompt)",
+     "user": "(the prompt for voice/occasional-buyers/0)"
+    },
+    {
+     "completion_tokens": 31,
+     "error": null,
+     "key": "voice/occasional-buyers/1",
+     "kind": "voice",
+     "parsed": {
+      "answers": {
+       "q1": {
+        "answer": 0,
+        "why": "That's roughly how I'd react, given my budget."
+       }
+      },
+      "errors": [],
+      "who": "Tom, 38, accountant"
+     },
+     "prompt_tokens": 731,
+     "reply": "{\"who\": \"Tom, 38, accountant\", \"answers\": {\"q1\": {\"answer\": \"yes\", \"why\": \"That's roughly how I'd react, given my budget.\"}}}",
+     "status": "done",
+     "system": "(the system prompt)",
+     "user": "(the prompt for voice/occasional-buyers/1)"
+    }
+   ],
+   "default_level": "quick",
+   "planned": 18,
+   "result": {
+    "calls": {
+     "done": 18,
+     "failed": 0,
+     "planned": 18
+    },
+    "cautions": [
+     {
+      "code": "level_unanchored",
+      "questions": [
+       "q1"
+      ],
+      "text": "The overall level is the model's estimate. On real survey data, the overall share was 8 to 18 points off on every model level we tested, while differences between groups came out closer. Add an anchor, a real number you already know, to pin the level."
+     },
+     {
+      "code": "differences_unverified",
+      "questions": [
+       "q1"
+      ],
+      "text": "Segment differences are flagged, not verified. Where real groups do not differ, described segments can still show differences two to three times the real spread. They become checkable once this population has a track record."
+     },
+     {
+      "code": "price_question",
+      "questions": [
+       "q1"
+      ],
+      "text": "This asks about buying at a price. On such questions real groups barely differ while simulated segments do, so the segment differences here are probably invented: read the overall answer, anchored if you can, for every segment."
+     },
+     {
+      "code": "panel_count",
+      "questions": [
+       "q1"
+      ],
+      "text": "The panel count is how the simulated voices answered. Voices give reasons, not shares: read the shares for how many would choose each option."
+     }
+    ],
+    "complete": true,
+    "mark": {
+     "cells": [
+      [
+       0.88,
+       0.12
+      ],
+      [
+       0.385,
+       0.615
+      ],
+      [
+       0.1,
+       0.9
+      ],
+      [
+       0.945,
+       0.055
+      ]
+     ],
+     "flags": [
+      "within_noise",
+      "within_noise",
+      "within_noise",
+      "within_noise"
+     ],
+     "weights": [
+      0.3,
+      0.3,
+      0.2,
+      0.2
+     ]
+    },
+    "population": {
+     "description": "US adults who bought something online in the last three months",
+     "name": "Online shoppers",
+     "segments": [
+      {
+       "id": "deal-hunters",
+       "name": "Deal hunters",
+       "weight": 0.3
+      },
+      {
+       "id": "convenience-buyers",
+       "name": "Convenience buyers",
+       "weight": 0.3
+      },
+      {
+       "id": "careful-researchers",
+       "name": "Careful researchers",
+       "weight": 0.2
+      },
+      {
+       "id": "occasional-buyers",
+       "name": "Occasional buyers",
+       "weight": 0.2
+      }
+     ],
+     "source": "library"
+    },
+    "prompt_version": "2026-12-03.2",
+    "questions": [
+     {
+      "anchor": null,
+      "id": "q1",
+      "level_noise": 0.024,
+      "noise": 0.005,
+      "options": [
+       "Yes",
+       "No"
+      ],
+      "overall": {
+       "range": [
+        [
+         0.576,
+         0.601
+        ],
+        [
+         0.399,
+         0.424
+        ]
+       ],
+       "shares": [
+        0.5885,
+        0.4115
+       ],
+       "source": "mixture"
+      },
+      "panel": {
+       "counts": [
+        4,
+        4
+       ],
+       "n": 8
+      },
+      "repeats": 2,
+      "segment_differences": "unreliable",
+      "segments": [
+       {
+        "difference": [
+         0.2915,
+         -0.2915
+        ],
+        "flag": "differs",
+        "flags": [
+         "differs",
+         "differs"
+        ],
+        "id": "deal-hunters",
+        "name": "Deal hunters",
+        "range": [
+         [
+          0.87,
+          0.89
+         ],
+         [
+          0.11,
+          0.13
+         ]
+        ],
+        "shares": [
+         0.88,
+         0.12
+        ],
+        "verified": false,
+        "weight": 0.3
+       },
+       {
+        "difference": [
+         -0.2035,
+         0.2035
+        ],
+        "flag": "differs",
+        "flags": [
+         "differs",
+         "differs"
+        ],
+        "id": "convenience-buyers",
+        "name": "Convenience buyers",
+        "range": [
+         [
+          0.37,
+          0.4
+         ],
+         [
+          0.6,
+          0.63
+         ]
+        ],
+        "shares": [
+         0.385,
+         0.615
+        ],
+        "verified": false,
+        "weight": 0.3
+       },
+       {
+        "difference": [
+         -0.4885,
+         0.4885
+        ],
+        "flag": "differs",
+        "flags": [
+         "differs",
+         "differs"
+        ],
+        "id": "careful-researchers",
+        "name": "Careful researchers",
+        "range": [
+         [
+          0.09,
+          0.11
+         ],
+         [
+          0.89,
+          0.91
+         ]
+        ],
+        "shares": [
+         0.1,
+         0.9
+        ],
+        "verified": false,
+        "weight": 0.2
+       },
+       {
+        "difference": [
+         0.3565,
+         -0.3565
+        ],
+        "flag": "differs",
+        "flags": [
+         "differs",
+         "differs"
+        ],
+        "id": "occasional-buyers",
+        "name": "Occasional buyers",
+        "range": [
+         [
+          0.93,
+          0.96
+         ],
+         [
+          0.04,
+          0.07
+         ]
+        ],
+        "shares": [
+         0.945,
+         0.055
+        ],
+        "verified": false,
+        "weight": 0.2
+       }
+      ],
+      "text": "Would you pay $9 a month for this?",
+      "threshold": 0.05,
+      "type": "yes_no",
+      "undivided": {
+       "range": [
+        [
+         0.36,
+         0.38
+        ],
+        [
+         0.62,
+         0.64
+        ]
+       ],
+       "shares": [
+        0.37,
+        0.63
+       ]
+      },
+      "voices": [
+       {
+        "answer": "Yes",
+        "key": "voice/deal-hunters/0",
+        "segment": "deal-hunters",
+        "who": "Vera, 23, student",
+        "why": "It depends on details I haven't seen yet."
+       },
+       {
+        "answer": "No",
+        "key": "voice/deal-hunters/1",
+        "segment": "deal-hunters",
+        "who": "Walt, 61, retired teacher",
+        "why": "It fits what I care about most right now."
+       },
+       {
+        "answer": "No",
+        "key": "voice/convenience-buyers/0",
+        "segment": "convenience-buyers",
+        "who": "Omar, 34, operations lead",
+        "why": "It fits what I care about most right now."
+       },
+       {
+        "answer": "Yes",
+        "key": "voice/convenience-buyers/1",
+        "segment": "convenience-buyers",
+        "who": "Fatima, 41, shop owner",
+        "why": "It depends on details I haven't seen yet."
+       },
+       {
+        "answer": "No",
+        "key": "voice/careful-researchers/0",
+        "segment": "careful-researchers",
+        "who": "Maya, 41, shop owner",
+        "why": "That's roughly how I'd react, given my budget."
+       },
+       {
+        "answer": "No",
+        "key": "voice/careful-researchers/1",
+        "segment": "careful-researchers",
+        "who": "Joe, 38, accountant",
+        "why": "I like the idea, but I'm careful with new things."
+       },
+       {
+        "answer": "Yes",
+        "key": "voice/occasional-buyers/0",
+        "segment": "occasional-buyers",
+        "who": "Rosa, 38, accountant",
+        "why": "That's roughly how I'd react, given my budget."
+       },
+       {
+        "answer": "Yes",
+        "key": "voice/occasional-buyers/1",
+        "segment": "occasional-buyers",
+        "who": "Tom, 38, accountant",
+        "why": "That's roughly how I'd react, given my budget."
+       }
+      ]
+     }
+    ],
+    "summary": "Overall, 59% would choose \"Yes\" (the model's estimate); on price questions segment differences are probably invented.",
+    "type": "survey"
+   }
+  },
+  "population": {
+   "calls": [],
+   "default_level": "quick",
+   "planned": 4,
+   "result": {
+    "calls": {
+     "done": 4,
+     "failed": 0,
+     "planned": 4
+    },
+    "cautions": [
+     {
+      "code": "weights_estimated",
+      "text": "Segment weights are the model's rough estimate of each segment's share of the audience. They set how segments mix into every overall answer: replace them with real figures where you have them."
+     },
+     {
+      "code": "personas_written",
+      "text": "These personas were written by the model from your brief: plausible people, not a sample. They give reactions and reasons; how many people would choose something comes from asking the segments (Ask, Survey)."
+     }
+    ],
+    "complete": true,
+    "mark": {
+     "cells": null,
+     "flags": [
+      "within_noise"
+     ],
+     "weights": [
+      1.0
+     ]
+    },
+    "population": {
+     "description": "People in the audience the brief describes",
+     "name": "",
+     "personas": [
+      {
+       "attitude": "pragmatist",
+       "attributes": {
+        "beliefs": "Distrusts anything sold as a subscription.",
+        "goals": "Keep things simple and healthy.",
+        "habits": "Same supermarket for twenty years; cooks most nights.",
+        "pains": "Websites that make him create an account.",
+        "situation": "Lives with his wife in a small town; comfortable but careful.",
+        "voice": "Measured, polite, asks a lot of questions."
+       },
+       "description": "Situation: Lives with his wife in a small town; comfortable but careful.\nHabits: Same supermarket for twenty years; cooks most nights.\nGoals: Keep things simple and healthy.\nPains: Websites that make him create an account.\nBeliefs: Distrusts anything sold as a subscription.\nVoice: Measured, polite, asks a lot of questions.",
+       "id": "families-1",
+       "name": "Ben, 61, plumber",
+       "segment": "families",
+       "weight": 1.0
+      },
+      {
+       "attitude": "sceptic",
+       "attributes": {
+        "beliefs": "Numbers first, feelings second.",
+        "goals": "Less mental load at home.",
+        "habits": "Compares prices in spreadsheets before buying anything big.",
+        "pains": "Hidden fees and fiddly cancellations.",
+        "situation": "Two young children; household runs on a shared calendar.",
+        "voice": "Precise, a bit sceptical."
+       },
+       "description": "Situation: Two young children; household runs on a shared calendar.\nHabits: Compares prices in spreadsheets before buying anything big.\nGoals: Less mental load at home.\nPains: Hidden fees and fiddly cancellations.\nBeliefs: Numbers first, feelings second.\nVoice: Precise, a bit sceptical.",
+       "id": "families-2",
+       "name": "Lena, 38, librarian",
+       "segment": "families",
+       "weight": 1.0
+      },
+      {
+       "attitude": "sceptic",
+       "attributes": {
+        "beliefs": "Value means it pays for itself quickly.",
+        "goals": "Find an hour for herself each week.",
+        "habits": "Juggles everything on her phone between customers.",
+        "pains": "Admin that eats into her weekends.",
+        "situation": "Runs a small florist; single parent of one.",
+        "voice": "Direct and fast."
+       },
+       "description": "Situation: Runs a small florist; single parent of one.\nHabits: Juggles everything on her phone between customers.\nGoals: Find an hour for herself each week.\nPains: Admin that eats into her weekends.\nBeliefs: Value means it pays for itself quickly.\nVoice: Direct and fast.",
+       "id": "students-1",
+       "name": "Priya, 41, pharmacist",
+       "segment": "students",
+       "weight": 1.0
+      },
+      {
+       "attitude": "enthusiast",
+       "attributes": {
+        "beliefs": "Trusts people he has met in person.",
+        "goals": "Steady work and more time with his kids.",
+        "habits": "Asks mates on the group chat before buying.",
+        "pains": "Chasing late payments.",
+        "situation": "Self-employed, busy in winter, quiet in summer.",
+        "voice": "Blunt, friendly."
+       },
+       "description": "Situation: Self-employed, busy in winter, quiet in summer.\nHabits: Asks mates on the group chat before buying.\nGoals: Steady work and more time with his kids.\nPains: Chasing late payments.\nBeliefs: Trusts people he has met in person.\nVoice: Blunt, friendly.",
+       "id": "students-2",
+       "name": "Nadia, 47, web designer",
+       "segment": "students",
+       "weight": 1.0
+      },
+      {
+       "attitude": "enthusiast",
+       "attributes": {
+        "beliefs": "Numbers first, feelings second.",
+        "goals": "Less mental load at home.",
+        "habits": "Compares prices in spreadsheets before buying anything big.",
+        "pains": "Hidden fees and fiddly cancellations.",
+        "situation": "Two young children; household runs on a shared calendar.",
+        "voice": "Precise, a bit sceptical."
+       },
+       "description": "Situation: Two young children; household runs on a shared calendar.\nHabits: Compares prices in spreadsheets before buying anything big.\nGoals: Less mental load at home.\nPains: Hidden fees and fiddly cancellations.\nBeliefs: Numbers first, feelings second.\nVoice: Precise, a bit sceptical.",
+       "id": "retirees-1",
+       "name": "Daniel, 38, delivery driver",
+       "segment": "retirees",
+       "weight": 1.0
+      },
+      {
+       "attitude": "indifferent",
+       "attributes": {
+        "beliefs": "Value means it pays for itself quickly.",
+        "goals": "Find an hour for herself each week.",
+        "habits": "Juggles everything on her phone between customers.",
+        "pains": "Admin that eats into her weekends.",
+        "situation": "Runs a small florist; single parent of one.",
+        "voice": "Direct and fast."
+       },
+       "description": "Situation: Runs a small florist; single parent of one.\nHabits: Juggles everything on her phone between customers.\nGoals: Find an hour for herself each week.\nPains: Admin that eats into her weekends.\nBeliefs: Value means it pays for itself quickly.\nVoice: Direct and fast.",
+       "id": "retirees-2",
+       "name": "Grace, 41, gardener",
+       "segment": "retirees",
+       "weight": 1.0
+      }
+     ],
+     "segments": [
+      {
+       "description": "Parents with children at home, short on time.",
+       "facts": [],
+       "id": "families",
+       "name": "Families",
+       "weight": 40.0
+      },
+      {
+       "description": "In college or university, on a tight budget.",
+       "facts": [],
+       "id": "students",
+       "name": "Students",
+       "weight": 10.0
+      },
+      {
+       "description": "Retired, careful with money, set in their routines.",
+       "facts": [],
+       "id": "retirees",
+       "name": "Retirees",
+       "weight": 15.0
+      }
+     ],
+     "size": null,
+     "source": {
+      "brief": "US adults with a first dog",
+      "kind": "generated",
+      "segments": "proposed",
+      "weights": "model_estimate"
+     }
+    },
+    "prompt_version": "2026-12-03.2",
+    "summary": "Proposed 3 segments and wrote 6 personas from the brief: Families, Students and 1 other segment.",
+    "type": "population"
+   }
+  },
+  "reactions": {
+   "calls": [],
+   "default_level": "quick",
+   "planned": 18,
+   "result": {
+    "calls": {
+     "done": 18,
+     "failed": 0,
+     "planned": 18
+    },
+    "cautions": [
+     {
+      "code": "panel_count",
+      "questions": [
+       "relevance",
+       "trust",
+       "next"
+      ],
+      "text": "These numbers are readings of a panel of 4 personas, not shares of the population: personas give reactions and reasons. For how many people would choose something, ask the population with Ask or Survey."
+     },
+     {
+      "code": "differences_unverified",
+      "questions": [
+       "relevance",
+       "trust",
+       "next"
+      ],
+      "text": "Segment readings rest on a few personas each and are not verified: they show how the described segments react, not measured differences between real groups."
+     },
+     {
+      "code": "one_persona",
+      "segments": [
+       "deal-hunters",
+       "convenience-buyers",
+       "careful-researchers",
+       "occasional-buyers"
+      ],
+      "text": "Deal hunters, Convenience buyers, Careful researchers and Occasional buyers rest on one persona: the range shows only how that person's answers vary, not how others in the segment would react."
+     },
+     {
+      "code": "low_diversity",
+      "text": "The panel's answers are too alike in places, so it may not tell materials or segments apart.",
+      "warnings": [
+       {
+        "material": "m1",
+        "text": "The personas barely differ on relevance: their averages spread by 0.43 on a 1 to 5 scale."
+       }
+      ]
+     }
+    ],
+    "complete": true,
+    "differences": [
+     {
+      "a": "m1",
+      "a_mean": 2.7,
+      "b": "m2",
+      "b_mean": 2.5,
+      "difference": -0.2,
+      "distinct": true,
+      "question": "relevance",
+      "range": [
+       -0.2,
+       -0.2
+      ],
+      "ranges_overlap": false,
+      "segment": null
+     },
+     {
+      "a": "m1",
+      "a_mean": 3.0,
+      "b": "m2",
+      "b_mean": 3.0,
+      "difference": 0.0,
+      "distinct": false,
+      "question": "relevance",
+      "range": [
+       0.0,
+       0.0
+      ],
+      "ranges_overlap": true,
+      "segment": "deal-hunters"
+     },
+     {
+      "a": "m1",
+      "a_mean": 2.0,
+      "b": "m2",
+      "b_mean": 2.0,
+      "difference": 0.0,
+      "distinct": false,
+      "question": "relevance",
+      "range": [
+       0.0,
+       0.0
+      ],
+      "ranges_overlap": true,
+      "segment": "convenience-buyers"
+     },
+     {
+      "a": "m1",
+      "a_mean": 3.0,
+      "b": "m2",
+      "b_mean": 3.0,
+      "difference": 0.0,
+      "distinct": false,
+      "question": "relevance",
+      "range": [
+       0.0,
+       0.0
+      ],
+      "ranges_overlap": true,
+      "segment": "careful-researchers"
+     },
+     {
+      "a": "m1",
+      "a_mean": 3.0,
+      "b": "m2",
+      "b_mean": 2.0,
+      "difference": -1.0,
+      "distinct": true,
+      "question": "relevance",
+      "range": [
+       -1.0,
+       -1.0
+      ],
+      "ranges_overlap": false,
+      "segment": "occasional-buyers"
+     },
+     {
+      "a": "m1",
+      "a_mean": 3.8,
+      "b": "m2",
+      "b_mean": 3.4,
+      "difference": -0.4,
+      "distinct": true,
+      "question": "trust",
+      "range": [
+       -0.4,
+       -0.4
+      ],
+      "ranges_overlap": false,
+      "segment": null
+     },
+     {
+      "a": "m1",
+      "a_mean": 5.0,
+      "b": "m2",
+      "b_mean": 4.0,
+      "difference": -1.0,
+      "distinct": true,
+      "question": "trust",
+      "range": [
+       -1.0,
+       -1.0
+      ],
+      "ranges_overlap": false,
+      "segment": "deal-hunters"
+     },
+     {
+      "a": "m1",
+      "a_mean": 3.0,
+      "b": "m2",
+      "b_mean": 2.0,
+      "difference": -1.0,
+      "distinct": true,
+      "question": "trust",
+      "range": [
+       -1.0,
+       -1.0
+      ],
+      "ranges_overlap": false,
+      "segment": "convenience-buyers"
+     },
+     {
+      "a": "m1",
+      "a_mean": 3.0,
+      "b": "m2",
+      "b_mean": 5.0,
+      "difference": 2.0,
+      "distinct": true,
+      "question": "trust",
+      "range": [
+       2.0,
+       2.0
+      ],
+      "ranges_overlap": false,
+      "segment": "careful-researchers"
+     },
+     {
+      "a": "m1",
+      "a_mean": 4.0,
+      "b": "m2",
+      "b_mean": 3.0,
+      "difference": -1.0,
+      "distinct": true,
+      "question": "trust",
+      "range": [
+       -1.0,
+       -1.0
+      ],
+      "ranges_overlap": false,
+      "segment": "occasional-buyers"
+     }
+    ],
+    "mark": {
+     "cells": [
+      [
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0
+      ],
+      [
+       0.0,
+       1.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      [
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0
+      ],
+      [
+       0.0,
+       0.0,
+       1.0,
+       0.0,
+       0.0
+      ]
+     ],
+     "flags": [
+      "within_noise",
+      "within_noise",
+      "within_noise",
+      "within_noise"
+     ],
+     "weights": [
+      0.3,
+      0.3,
+      0.2,
+      0.2
+     ]
+    },
+    "materials": [
+     {
+      "diversity": {
+       "questions": {
+        "impression": {
+         "answers": 4,
+         "near_copy_example": null,
+         "near_copy_share": 0.0
+        },
+        "relevance": {
+         "answers": 4,
+         "between_personas_sd": 0.433,
+         "modal_share": 0.75,
+         "modal_value": 3,
+         "personas": 4,
+         "within_personas_sd": null
+        },
+        "stop": {
+         "answers": 4,
+         "near_copy_example": null,
+         "near_copy_share": 0.0
+        },
+        "trust": {
+         "answers": 4,
+         "between_personas_sd": 0.829,
+         "modal_share": 0.5,
+         "modal_value": 3,
+         "personas": 4,
+         "within_personas_sd": null
+        }
+       },
+       "warnings": [
+        "The personas barely differ on relevance: their averages spread by 0.43 on a 1 to 5 scale."
+       ]
+      },
+      "id": "m1",
+      "kind": "text",
+      "panel": {
+       "personas": 4,
+       "replies": 4
+      },
+      "questions": [
+       {
+        "answers": [
+         {
+          "key": "react/m1/deal-hunters-1/s0",
+          "persona": "deal-hunters-1",
+          "sample": 0,
+          "segment": "deal-hunters",
+          "text": "Right, not really aimed at someone like me. I mostly shop on my phone in the evenings.",
+          "who": "Vera, 61, vet nurse"
+         },
+         {
+          "key": "react/m1/convenience-buyers-1/s0",
+          "persona": "convenience-buyers-1",
+          "sample": 0,
+          "segment": "convenience-buyers",
+          "text": "Yeah, straight to the point. I like that it doesn't waste my time. I'd ask my partner before signing up.",
+          "who": "Walt, 23, warehouse manager"
+         },
+         {
+          "key": "react/m1/careful-researchers-1/s0",
+          "persona": "careful-researchers-1",
+          "sample": 0,
+          "segment": "careful-researchers",
+          "text": "I'd probably scroll past this, not my thing. I mostly shop on my phone in the evenings.",
+          "who": "Omar, 61, office manager"
+         },
+         {
+          "key": "react/m1/occasional-buyers-1/s0",
+          "persona": "occasional-buyers-1",
+          "sample": 0,
+          "segment": "occasional-buyers",
+          "text": "Admittedly, not really aimed at someone like me. I tend to stick with what I know.",
+          "who": "Fatima, 52, firefighter"
+         }
+        ],
+        "id": "impression",
+        "text": "What is your honest first impression, in the first few seconds?",
+        "themes": [
+         {
+          "by_segment": {
+           "careful-researchers": 1,
+           "deal-hunters": 1,
+           "occasional-buyers": 1
+          },
+          "count": 3,
+          "name": "Not aimed at me",
+          "quotes": [
+           {
+            "key": "react/m1/deal-hunters-1/s0",
+            "segment": "deal-hunters",
+            "text": "Right, not really aimed at someone like me. I mostly shop on my phone in the evenings.",
+            "who": "Vera, 61, vet nurse"
+           },
+           {
+            "key": "react/m1/careful-researchers-1/s0",
+            "segment": "careful-researchers",
+            "text": "I'd probably scroll past this, not my thing. I mostly shop on my phone in the evenings.",
+            "who": "Omar, 61, office manager"
+           },
+           {
+            "key": "react/m1/occasional-buyers-1/s0",
+            "segment": "occasional-buyers",
+            "text": "Admittedly, not really aimed at someone like me. I tend to stick with what I know.",
+            "who": "Fatima, 52, firefighter"
+           }
+          ],
+          "summary": "People mention not aimed at me."
+         },
+         {
+          "by_segment": {
+           "convenience-buyers": 1
+          },
+          "count": 1,
+          "name": "Clear and to the point",
+          "quotes": [
+           {
+            "key": "react/m1/convenience-buyers-1/s0",
+            "segment": "convenience-buyers",
+            "text": "Yeah, straight to the point. I like that it doesn't waste my time. I'd ask my partner before signing up.",
+            "who": "Walt, 23, warehouse manager"
+           }
+          ],
+          "summary": "People mention clear and to the point."
+         }
+        ],
+        "type": "open"
+       },
+       {
+        "answers": [
+         {
+          "key": "react/m1/deal-hunters-1/s0",
+          "persona": "deal-hunters-1",
+          "sample": 0,
+          "segment": "deal-hunters",
+          "text": "Yeah, basically a cheaper way to get what I already pay for. I'd ask my partner before signing up.",
+          "who": "Vera, 61, vet nurse"
+         },
+         {
+          "key": "react/m1/convenience-buyers-1/s0",
+          "persona": "convenience-buyers-1",
+          "sample": 0,
+          "segment": "convenience-buyers",
+          "text": "Initially, less hassle: they do the boring part for me. I already use something that does most of this.",
+          "who": "Walt, 23, warehouse manager"
+         },
+         {
+          "key": "react/m1/careful-researchers-1/s0",
+          "persona": "careful-researchers-1",
+          "sample": 0,
+          "segment": "careful-researchers",
+          "text": "Honestly, basically a cheaper way to get what I already pay for. I mostly shop on my phone in the evenings.",
+          "who": "Omar, 61, office manager"
+         },
+         {
+          "key": "react/m1/occasional-buyers-1/s0",
+          "persona": "occasional-buyers-1",
+          "sample": 0,
+          "segment": "occasional-buyers",
+          "text": "Frankly, basically a cheaper way to get what I already pay for. Reviews from people like me matter more than ads.",
+          "who": "Fatima, 52, firefighter"
+         }
+        ],
+        "id": "offer",
+        "text": "In your own words, what is this offering you?",
+        "themes": [
+         {
+          "by_segment": {
+           "careful-researchers": 1,
+           "deal-hunters": 1,
+           "occasional-buyers": 1
+          },
+          "count": 3,
+          "name": "Saves money",
+          "quotes": [
+           {
+            "key": "react/m1/deal-hunters-1/s0",
+            "segment": "deal-hunters",
+            "text": "Yeah, basically a cheaper way to get what I already pay for. I'd ask my partner before signing up.",
+            "who": "Vera, 61, vet nurse"
+           },
+           {
+            "key": "react/m1/careful-researchers-1/s0",
+            "segment": "careful-researchers",
+            "text": "Honestly, basically a cheaper way to get what I already pay for. I mostly shop on my phone in the evenings.",
+            "who": "Omar, 61, office manager"
+           },
+           {
+            "key": "react/m1/occasional-buyers-1/s0",
+            "segment": "occasional-buyers",
+            "text": "Frankly, basically a cheaper way to get what I already pay for. Reviews from people like me matter more than ads.",
+            "who": "Fatima, 52, firefighter"
+           }
+          ],
+          "summary": "People mention saves money."
+         },
+         {
+          "by_segment": {
+           "convenience-buyers": 1
+          },
+          "count": 1,
+          "name": "Saves time",
+          "quotes": [
+           {
+            "key": "react/m1/convenience-buyers-1/s0",
+            "segment": "convenience-buyers",
+            "text": "Initially, less hassle: they do the boring part for me. I already use something that does most of this.",
+            "who": "Walt, 23, warehouse manager"
+           }
+          ],
+          "summary": "People mention saves time."
+         }
+        ],
+        "type": "open"
+       },
+       {
+        "id": "relevance",
+        "labels": {
+         "1": "Not at all relevant",
+         "5": "Very relevant"
+        },
+        "max": 5,
+        "min": 1,
+        "overall": {
+         "answers": 4,
+         "distribution": [
+          0,
+          1,
+          3,
+          0,
+          0
+         ],
+         "mean": 2.7,
+         "personas": 4,
+         "range": [
+          2.7,
+          2.7
+         ]
+        },
+        "reading": "panel",
+        "segments": [
+         {
+          "answers": 1,
+          "distribution": [
+           0,
+           0,
+           1,
+           0,
+           0
+          ],
+          "id": "deal-hunters",
+          "mean": 3.0,
+          "name": "Deal hunters",
+          "personas": 1,
+          "range": [
+           3.0,
+           3.0
+          ]
+         },
+         {
+          "answers": 1,
+          "distribution": [
+           0,
+           1,
+           0,
+           0,
+           0
+          ],
+          "id": "convenience-buyers",
+          "mean": 2.0,
+          "name": "Convenience buyers",
+          "personas": 1,
+          "range": [
+           2.0,
+           2.0
+          ]
+         },
+         {
+          "answers": 1,
+          "distribution": [
+           0,
+           0,
+           1,
+           0,
+           0
+          ],
+          "id": "careful-researchers",
+          "mean": 3.0,
+          "name": "Careful researchers",
+          "personas": 1,
+          "range": [
+           3.0,
+           3.0
+          ]
+         },
+         {
+          "answers": 1,
+          "distribution": [
+           0,
+           0,
+           1,
+           0,
+           0
+          ],
+          "id": "occasional-buyers",
+          "mean": 3.0,
+          "name": "Occasional buyers",
+          "personas": 1,
+          "range": [
+           3.0,
+           3.0
+          ]
+         }
+        ],
+        "text": "How relevant is this to you?",
+        "type": "scale"
+       },
+       {
+        "id": "trust",
+        "labels": {
+         "1": "Not at all",
+         "5": "Completely"
+        },
+        "max": 5,
+        "min": 1,
+        "overall": {
+         "answers": 4,
+         "distribution": [
+          0,
+          0,
+          2,
+          1,
+          1
+         ],
+         "mean": 3.8,
+         "personas": 4,
+         "range": [
+          3.8,
+          3.8
+         ]
+        },
+        "reading": "panel",
+        "segments": [
+         {
+          "answers": 1,
+          "distribution": [
+           0,
+           0,
+           0,
+           0,
+           1
+          ],
+          "id": "deal-hunters",
+          "mean": 5.0,
+          "name": "Deal hunters",
+          "personas": 1,
+          "range": [
+           5.0,
+           5.0
+          ]
+         },
+         {
+          "answers": 1,
+          "distribution": [
+           0,
+           0,
+           1,
+           0,
+           0
+          ],
+          "id": "convenience-buyers",
+          "mean": 3.0,
+          "name": "Convenience buyers",
+          "personas": 1,
+          "range": [
+           3.0,
+           3.0
+          ]
+         },
+         {
+          "answers": 1,
+          "distribution": [
+           0,
+           0,
+           1,
+           0,
+           0
+          ],
+          "id": "careful-researchers",
+          "mean": 3.0,
+          "name": "Careful researchers",
+          "personas": 1,
+          "range": [
+           3.0,
+           3.0
+          ]
+         },
+         {
+          "answers": 1,
+          "distribution": [
+           0,
+           0,
+           0,
+           1,
+           0
+          ],
+          "id": "occasional-buyers",
+          "mean": 4.0,
+          "name": "Occasional buyers",
+          "personas": 1,
+          "range": [
+           4.0,
+           4.0
+          ]
+         }
+        ],
+        "text": "How much do you trust what it says?",
+        "type": "scale"
+       },
+       {
+        "answers": [
+         {
+          "key": "react/m1/deal-hunters-1/s0",
+          "persona": "deal-hunters-1",
+          "sample": 0,
+          "segment": "deal-hunters",
+          "text": "Admittedly, nothing really, if it works as described. I've been burned by subscriptions before.",
+          "who": "Vera, 61, vet nurse"
+         },
+         {
+          "key": "react/m1/convenience-buyers-1/s0",
+          "persona": "convenience-buyers-1",
+          "sample": 0,
+          "segment": "convenience-buyers",
+          "text": "Okay, I'd want to know who is behind it before giving my details. I like trying new things when they are cheap to try.",
+          "who": "Walt, 23, warehouse manager"
+         },
+         {
+          "key": "react/m1/careful-researchers-1/s0",
+          "persona": "careful-researchers-1",
+          "sample": 0,
+          "segment": "careful-researchers",
+          "text": "So, if it's expensive I'm out. I already use something that does most of this.",
+          "who": "Omar, 61, office manager"
+         },
+         {
+          "key": "react/m1/occasional-buyers-1/s0",
+          "persona": "occasional-buyers-1",
+          "sample": 0,
+          "segment": "occasional-buyers",
+          "text": "Initially, not much. I'd give it a go. I like trying new things when they are cheap to try.",
+          "who": "Fatima, 52, firefighter"
+         }
+        ],
+        "id": "stop",
+        "text": "What, if anything, would stop you from going further?",
+        "themes": [
+         {
+          "by_segment": {
+           "deal-hunters": 1,
+           "occasional-buyers": 1
+          },
+          "count": 2,
+          "name": "Nothing much",
+          "quotes": [
+           {
+            "key": "react/m1/deal-hunters-1/s0",
+            "segment": "deal-hunters",
+            "text": "Admittedly, nothing really, if it works as described. I've been burned by subscriptions before.",
+            "who": "Vera, 61, vet nurse"
+           },
+           {
+            "key": "react/m1/occasional-buyers-1/s0",
+            "segment": "occasional-buyers",
+            "text": "Initially, not much. I'd give it a go. I like trying new things when they are cheap to try.",
+            "who": "Fatima, 52, firefighter"
+           }
+          ],
+          "summary": "People mention nothing much."
+         },
+         {
+          "by_segment": {
+           "convenience-buyers": 1
+          },
+          "count": 1,
+          "name": "Trust in the company",
+          "quotes": [
+           {
+            "key": "react/m1/convenience-buyers-1/s0",
+            "segment": "convenience-buyers",
+            "text": "Okay, I'd want to know who is behind it before giving my details. I like trying new things when they are cheap to try.",
+            "who": "Walt, 23, warehouse manager"
+           }
+          ],
+          "summary": "People mention trust in the company."
+         },
+         {
+          "by_segment": {
+           "careful-researchers": 1
+          },
+          "count": 1,
+          "name": "Price",
+          "quotes": [
+           {
+            "key": "react/m1/careful-researchers-1/s0",
+            "segment": "careful-researchers",
+            "text": "So, if it's expensive I'm out. I already use something that does most of this.",
+            "who": "Omar, 61, office manager"
+           }
+          ],
+          "summary": "People mention price."
+         }
+        ],
+        "type": "open"
+       },
+       {
+        "id": "next",
+        "options": [
+         "Take the step it asks for",
+         "Look for more information first",
+         "Keep it in mind for later",
+         "Ignore it"
+        ],
+        "overall": {
+         "answers": 4,
+         "counts": [
+          2,
+          2,
+          0,
+          0
+         ],
+         "personas": 4
+        },
+        "reading": "panel",
+        "segments": [
+         {
+          "answers": 1,
+          "counts": [
+           1,
+           0,
+           0,
+           0
+          ],
+          "id": "deal-hunters",
+          "name": "Deal hunters",
+          "personas": 1
+         },
+         {
+          "answers": 1,
+          "counts": [
+           0,
+           1,
+           0,
+           0
+          ],
+          "id": "convenience-buyers",
+          "name": "Convenience buyers",
+          "personas": 1
+         },
+         {
+          "answers": 1,
+          "counts": [
+           1,
+           0,
+           0,
+           0
+          ],
+          "id": "careful-researchers",
+          "name": "Careful researchers",
+          "personas": 1
+         },
+         {
+          "answers": 1,
+          "counts": [
+           0,
+           1,
+           0,
+           0
+          ],
+          "id": "occasional-buyers",
+          "name": "Occasional buyers",
+          "personas": 1
+         }
+        ],
+        "text": "What would you do next?",
+        "type": "choice"
+       }
+      ],
+      "replies": [
+       {
+        "answers": {
+         "impression": "Right, not really aimed at someone like me. I mostly shop on my phone in the evenings.",
+         "next": "Take the step it asks for",
+         "offer": "Yeah, basically a cheaper way to get what I already pay for. I'd ask my partner before signing up.",
+         "relevance": 3,
+         "stop": "Admittedly, nothing really, if it works as described. I've been burned by subscriptions before.",
+         "trust": 5
+        },
+        "context": null,
+        "key": "react/m1/deal-hunters-1/s0",
+        "persona": "deal-hunters-1",
+        "sample": 0,
+        "segment": "deal-hunters",
+        "who": "Vera, 61, vet nurse"
+       },
+       {
+        "answers": {
+         "impression": "Yeah, straight to the point. I like that it doesn't waste my time. I'd ask my partner before signing up.",
+         "next": "Look for more information first",
+         "offer": "Initially, less hassle: they do the boring part for me. I already use something that does most of this.",
+         "relevance": 2,
+         "stop": "Okay, I'd want to know who is behind it before giving my details. I like trying new things when they are cheap to try.",
+         "trust": 3
+        },
+        "context": null,
+        "key": "react/m1/convenience-buyers-1/s0",
+        "persona": "convenience-buyers-1",
+        "sample": 0,
+        "segment": "convenience-buyers",
+        "who": "Walt, 23, warehouse manager"
+       },
+       {
+        "answers": {
+         "impression": "I'd probably scroll past this, not my thing. I mostly shop on my phone in the evenings.",
+         "next": "Take the step it asks for",
+         "offer": "Honestly, basically a cheaper way to get what I already pay for. I mostly shop on my phone in the evenings.",
+         "relevance": 3,
+         "stop": "So, if it's expensive I'm out. I already use something that does most of this.",
+         "trust": 3
+        },
+        "context": null,
+        "key": "react/m1/careful-researchers-1/s0",
+        "persona": "careful-researchers-1",
+        "sample": 0,
+        "segment": "careful-researchers",
+        "who": "Omar, 61, office manager"
+       },
+       {
+        "answers": {
+         "impression": "Admittedly, not really aimed at someone like me. I tend to stick with what I know.",
+         "next": "Look for more information first",
+         "offer": "Frankly, basically a cheaper way to get what I already pay for. Reviews from people like me matter more than ads.",
+         "relevance": 3,
+         "stop": "Initially, not much. I'd give it a go. I like trying new things when they are cheap to try.",
+         "trust": 4
+        },
+        "context": null,
+        "key": "react/m1/occasional-buyers-1/s0",
+        "persona": "occasional-buyers-1",
+        "sample": 0,
+        "segment": "occasional-buyers",
+        "who": "Fatima, 52, firefighter"
+       }
+      ],
+      "title": "ad.md",
+      "url": null
+     },
+     {
+      "diversity": {
+       "questions": {
+        "impression": {
+         "answers": 4,
+         "near_copy_example": null,
+         "near_copy_share": 0.0
+        },
+        "relevance": {
+         "answers": 4,
+         "between_personas_sd": 0.5,
+         "modal_share": 0.5,
+         "modal_value": 3,
+         "personas": 4,
+         "within_personas_sd": null
+        },
+        "stop": {
+         "answers": 4,
+         "near_copy_example": null,
+         "near_copy_share": 0.0
+        },
+        "trust": {
+         "answers": 4,
+         "between_personas_sd": 1.118,
+         "modal_share": 0.25,
+         "modal_value": 4,
+         "personas": 4,
+         "within_personas_sd": null
+        }
+       },
+       "warnings": []
+      },
+      "id": "m2",
+      "kind": "text",
+      "panel": {
+       "personas": 4,
+       "replies": 4
+      },
+      "questions": [
+       {
+        "answers": [
+         {
+          "key": "react/m2/deal-hunters-1/s0",
+          "persona": "deal-hunters-1",
+          "sample": 0,
+          "segment": "deal-hunters",
+          "text": "Basically, I'd probably scroll past this, not my thing. My weeks are already packed with work and kids.",
+          "who": "Vera, 61, vet nurse"
+         },
+         {
+          "key": "react/m2/convenience-buyers-1/s0",
+          "persona": "convenience-buyers-1",
+          "sample": 0,
+          "segment": "convenience-buyers",
+          "text": "Look, not really aimed at someone like me. I like trying new things when they are cheap to try.",
+          "who": "Walt, 23, warehouse manager"
+         },
+         {
+          "key": "react/m2/careful-researchers-1/s0",
+          "persona": "careful-researchers-1",
+          "sample": 0,
+          "segment": "careful-researchers",
+          "text": "Admittedly, clear enough: I got what it is in a couple of seconds. I'm not in a hurry to change anything.",
+          "who": "Omar, 61, office manager"
+         },
+         {
+          "key": "react/m2/occasional-buyers-1/s0",
+          "persona": "occasional-buyers-1",
+          "sample": 0,
+          "segment": "occasional-buyers",
+          "text": "Honestly, another thing promising to change my life. I've heard that before. I've been burned by subscriptions before.",
+          "who": "Fatima, 52, firefighter"
+         }
+        ],
+        "id": "impression",
+        "text": "What is your honest first impression, in the first few seconds?",
+        "themes": [
+         {
+          "by_segment": {
+           "convenience-buyers": 1,
+           "deal-hunters": 1
+          },
+          "count": 2,
+          "name": "Not aimed at me",
+          "quotes": [
+           {
+            "key": "react/m2/deal-hunters-1/s0",
+            "segment": "deal-hunters",
+            "text": "Basically, I'd probably scroll past this, not my thing. My weeks are already packed with work and kids.",
+            "who": "Vera, 61, vet nurse"
+           },
+           {
+            "key": "react/m2/convenience-buyers-1/s0",
+            "segment": "convenience-buyers",
+            "text": "Look, not really aimed at someone like me. I like trying new things when they are cheap to try.",
+            "who": "Walt, 23, warehouse manager"
+           }
+          ],
+          "summary": "People mention not aimed at me."
+         },
+         {
+          "by_segment": {
+           "careful-researchers": 1
+          },
+          "count": 1,
+          "name": "Clear and to the point",
+          "quotes": [
+           {
+            "key": "react/m2/careful-researchers-1/s0",
+            "segment": "careful-researchers",
+            "text": "Admittedly, clear enough: I got what it is in a couple of seconds. I'm not in a hurry to change anything.",
+            "who": "Omar, 61, office manager"
+           }
+          ],
+          "summary": "People mention clear and to the point."
+         },
+         {
+          "by_segment": {
+           "occasional-buyers": 1
+          },
+          "count": 1,
+          "name": "Too much hype",
+          "quotes": [
+           {
+            "key": "react/m2/occasional-buyers-1/s0",
+            "segment": "occasional-buyers",
+            "text": "Honestly, another thing promising to change my life. I've heard that before. I've been burned by subscriptions before.",
+            "who": "Fatima, 52, firefighter"
+           }
+          ],
+          "summary": "People mention too much hype."
+         }
+        ],
+        "type": "open"
+       },
+       {
+        "answers": [
+         {
+          "key": "react/m2/deal-hunters-1/s0",
+          "persona": "deal-hunters-1",
+          "sample": 0,
+          "segment": "deal-hunters",
+          "text": "Right, it sounds like a way to cut a monthly bill. I like trying new things when they are cheap to try.",
+          "who": "Vera, 61, vet nurse"
+         },
+         {
+          "key": "react/m2/convenience-buyers-1/s0",
+          "persona": "convenience-buyers-1",
+          "sample": 0,
+          "segment": "convenience-buyers",
+          "text": "Basically, less hassle: they do the boring part for me. Reviews from people like me matter more than ads.",
+          "who": "Walt, 23, warehouse manager"
+         },
+         {
+          "key": "react/m2/careful-researchers-1/s0",
+          "persona": "careful-researchers-1",
+          "sample": 0,
+          "segment": "careful-researchers",
+          "text": "Right, less hassle: they do the boring part for me. I mostly shop on my phone in the evenings.",
+          "who": "Omar, 61, office manager"
+         },
+         {
+          "key": "react/m2/occasional-buyers-1/s0",
+          "persona": "occasional-buyers-1",
+          "sample": 0,
+          "segment": "occasional-buyers",
+          "text": "Something about making life easier, but I couldn't tell you what. Reviews from people like me matter more than ads.",
+          "who": "Fatima, 52, firefighter"
+         }
+        ],
+        "id": "offer",
+        "text": "In your own words, what is this offering you?",
+        "themes": [
+         {
+          "by_segment": {
+           "careful-researchers": 1,
+           "convenience-buyers": 1
+          },
+          "count": 2,
+          "name": "Saves time",
+          "quotes": [
+           {
+            "key": "react/m2/convenience-buyers-1/s0",
+            "segment": "convenience-buyers",
+            "text": "Basically, less hassle: they do the boring part for me. Reviews from people like me matter more than ads.",
+            "who": "Walt, 23, warehouse manager"
+           },
+           {
+            "key": "react/m2/careful-researchers-1/s0",
+            "segment": "careful-researchers",
+            "text": "Right, less hassle: they do the boring part for me. I mostly shop on my phone in the evenings.",
+            "who": "Omar, 61, office manager"
+           }
+          ],
+          "summary": "People mention saves time."
+         },
+         {
+          "by_segment": {
+           "deal-hunters": 1
+          },
+          "count": 1,
+          "name": "Saves money",
+          "quotes": [
+           {
+            "key": "react/m2/deal-hunters-1/s0",
+            "segment": "deal-hunters",
+            "text": "Right, it sounds like a way to cut a monthly bill. I like trying new things when they are cheap to try.",
+            "who": "Vera, 61, vet nurse"
+           }
+          ],
+          "summary": "People mention saves money."
+         },
+         {
+          "by_segment": {
+           "occasional-buyers": 1
+          },
+          "count": 1,
+          "name": "Unclear offer",
+          "quotes": [
+           {
+            "key": "react/m2/occasional-buyers-1/s0",
+            "segment": "occasional-buyers",
+            "text": "Something about making life easier, but I couldn't tell you what. Reviews from people like me matter more than ads.",
+            "who": "Fatima, 52, firefighter"
+           }
+          ],
+          "summary": "People mention unclear offer."
+         }
+        ],
+        "type": "open"
+       },
+       {
+        "id": "relevance",
+        "labels": {
+         "1": "Not at all relevant",
+         "5": "Very relevant"
+        },
+        "max": 5,
+        "min": 1,
+        "overall": {
+         "answers": 4,
+         "distribution": [
+          0,
+          2,
+          2,
+          0,
+          0
+         ],
+         "mean": 2.5,
+         "personas": 4,
+         "range": [
+          2.5,
+          2.5
+         ]
+        },
+        "reading": "panel",
+        "segments": [
+         {
+          "answers": 1,
+          "distribution": [
+           0,
+           0,
+           1,
+           0,
+           0
+          ],
+          "id": "deal-hunters",
+          "mean": 3.0,
+          "name": "Deal hunters",
+          "personas": 1,
+          "range": [
+           3.0,
+           3.0
+          ]
+         },
+         {
+          "answers": 1,
+          "distribution": [
+           0,
+           1,
+           0,
+           0,
+           0
+          ],
+          "id": "convenience-buyers",
+          "mean": 2.0,
+          "name": "Convenience buyers",
+          "personas": 1,
+          "range": [
+           2.0,
+           2.0
+          ]
+         },
+         {
+          "answers": 1,
+          "distribution": [
+           0,
+           0,
+           1,
+           0,
+           0
+          ],
+          "id": "careful-researchers",
+          "mean": 3.0,
+          "name": "Careful researchers",
+          "personas": 1,
+          "range": [
+           3.0,
+           3.0
+          ]
+         },
+         {
+          "answers": 1,
+          "distribution": [
+           0,
+           1,
+           0,
+           0,
+           0
+          ],
+          "id": "occasional-buyers",
+          "mean": 2.0,
+          "name": "Occasional buyers",
+          "personas": 1,
+          "range": [
+           2.0,
+           2.0
+          ]
+         }
+        ],
+        "text": "How relevant is this to you?",
+        "type": "scale"
+       },
+       {
+        "id": "trust",
+        "labels": {
+         "1": "Not at all",
+         "5": "Completely"
+        },
+        "max": 5,
+        "min": 1,
+        "overall": {
+         "answers": 4,
+         "distribution": [
+          0,
+          1,
+          1,
+          1,
+          1
+         ],
+         "mean": 3.4,
+         "personas": 4,
+         "range": [
+          3.4,
+          3.4
+         ]
+        },
+        "reading": "panel",
+        "segments": [
+         {
+          "answers": 1,
+          "distribution": [
+           0,
+           0,
+           0,
+           1,
+           0
+          ],
+          "id": "deal-hunters",
+          "mean": 4.0,
+          "name": "Deal hunters",
+          "personas": 1,
+          "range": [
+           4.0,
+           4.0
+          ]
+         },
+         {
+          "answers": 1,
+          "distribution": [
+           0,
+           1,
+           0,
+           0,
+           0
+          ],
+          "id": "convenience-buyers",
+          "mean": 2.0,
+          "name": "Convenience buyers",
+          "personas": 1,
+          "range": [
+           2.0,
+           2.0
+          ]
+         },
+         {
+          "answers": 1,
+          "distribution": [
+           0,
+           0,
+           0,
+           0,
+           1
+          ],
+          "id": "careful-researchers",
+          "mean": 5.0,
+          "name": "Careful researchers",
+          "personas": 1,
+          "range": [
+           5.0,
+           5.0
+          ]
+         },
+         {
+          "answers": 1,
+          "distribution": [
+           0,
+           0,
+           1,
+           0,
+           0
+          ],
+          "id": "occasional-buyers",
+          "mean": 3.0,
+          "name": "Occasional buyers",
+          "personas": 1,
+          "range": [
+           3.0,
+           3.0
+          ]
+         }
+        ],
+        "text": "How much do you trust what it says?",
+        "type": "scale"
+       },
+       {
+        "answers": [
+         {
+          "key": "react/m2/deal-hunters-1/s0",
+          "persona": "deal-hunters-1",
+          "sample": 0,
+          "segment": "deal-hunters",
+          "text": "Basically, I've never heard of them. I'd want reviews from real people. I mostly shop on my phone in the evenings.",
+          "who": "Vera, 61, vet nurse"
+         },
+         {
+          "key": "react/m2/convenience-buyers-1/s0",
+          "persona": "convenience-buyers-1",
+          "sample": 0,
+          "segment": "convenience-buyers",
+          "text": "So, I've never heard of them. I'd want reviews from real people. I tend to stick with what I know.",
+          "who": "Walt, 23, warehouse manager"
+         },
+         {
+          "key": "react/m2/careful-researchers-1/s0",
+          "persona": "careful-researchers-1",
+          "sample": 0,
+          "segment": "careful-researchers",
+          "text": "Right, I've never heard of them. I'd want reviews from real people. Money is tight for me this month.",
+          "who": "Omar, 61, office manager"
+         },
+         {
+          "key": "react/m2/occasional-buyers-1/s0",
+          "persona": "occasional-buyers-1",
+          "sample": 0,
+          "segment": "occasional-buyers",
+          "text": "Look, not much. I'd give it a go. Quality matters more to me than price.",
+          "who": "Fatima, 52, firefighter"
+         }
+        ],
+        "id": "stop",
+        "text": "What, if anything, would stop you from going further?",
+        "themes": [
+         {
+          "by_segment": {
+           "careful-researchers": 1,
+           "convenience-buyers": 1,
+           "deal-hunters": 1
+          },
+          "count": 3,
+          "name": "Trust in the company",
+          "quotes": [
+           {
+            "key": "react/m2/deal-hunters-1/s0",
+            "segment": "deal-hunters",
+            "text": "Basically, I've never heard of them. I'd want reviews from real people. I mostly shop on my phone in the evenings.",
+            "who": "Vera, 61, vet nurse"
+           },
+           {
+            "key": "react/m2/convenience-buyers-1/s0",
+            "segment": "convenience-buyers",
+            "text": "So, I've never heard of them. I'd want reviews from real people. I tend to stick with what I know.",
+            "who": "Walt, 23, warehouse manager"
+           },
+           {
+            "key": "react/m2/careful-researchers-1/s0",
+            "segment": "careful-researchers",
+            "text": "Right, I've never heard of them. I'd want reviews from real people. Money is tight for me this month.",
+            "who": "Omar, 61, office manager"
+           }
+          ],
+          "summary": "People mention trust in the company."
+         },
+         {
+          "by_segment": {
+           "occasional-buyers": 1
+          },
+          "count": 1,
+          "name": "Nothing much",
+          "quotes": [
+           {
+            "key": "react/m2/occasional-buyers-1/s0",
+            "segment": "occasional-buyers",
+            "text": "Look, not much. I'd give it a go. Quality matters more to me than price.",
+            "who": "Fatima, 52, firefighter"
+           }
+          ],
+          "summary": "People mention nothing much."
+         }
+        ],
+        "type": "open"
+       },
+       {
+        "id": "next",
+        "options": [
+         "Take the step it asks for",
+         "Look for more information first",
+         "Keep it in mind for later",
+         "Ignore it"
+        ],
+        "overall": {
+         "answers": 4,
+         "counts": [
+          0,
+          3,
+          1,
+          0
+         ],
+         "personas": 4
+        },
+        "reading": "panel",
+        "segments": [
+         {
+          "answers": 1,
+          "counts": [
+           0,
+           1,
+           0,
+           0
+          ],
+          "id": "deal-hunters",
+          "name": "Deal hunters",
+          "personas": 1
+         },
+         {
+          "answers": 1,
+          "counts": [
+           0,
+           1,
+           0,
+           0
+          ],
+          "id": "convenience-buyers",
+          "name": "Convenience buyers",
+          "personas": 1
+         },
+         {
+          "answers": 1,
+          "counts": [
+           0,
+           1,
+           0,
+           0
+          ],
+          "id": "careful-researchers",
+          "name": "Careful researchers",
+          "personas": 1
+         },
+         {
+          "answers": 1,
+          "counts": [
+           0,
+           0,
+           1,
+           0
+          ],
+          "id": "occasional-buyers",
+          "name": "Occasional buyers",
+          "personas": 1
+         }
+        ],
+        "text": "What would you do next?",
+        "type": "choice"
+       }
+      ],
+      "replies": [
+       {
+        "answers": {
+         "impression": "Basically, I'd probably scroll past this, not my thing. My weeks are already packed with work and kids.",
+         "next": "Look for more information first",
+         "offer": "Right, it sounds like a way to cut a monthly bill. I like trying new things when they are cheap to try.",
+         "relevance": 3,
+         "stop": "Basically, I've never heard of them. I'd want reviews from real people. I mostly shop on my phone in the evenings.",
+         "trust": 4
+        },
+        "context": null,
+        "key": "react/m2/deal-hunters-1/s0",
+        "persona": "deal-hunters-1",
+        "sample": 0,
+        "segment": "deal-hunters",
+        "who": "Vera, 61, vet nurse"
+       },
+       {
+        "answers": {
+         "impression": "Look, not really aimed at someone like me. I like trying new things when they are cheap to try.",
+         "next": "Look for more information first",
+         "offer": "Basically, less hassle: they do the boring part for me. Reviews from people like me matter more than ads.",
+         "relevance": 2,
+         "stop": "So, I've never heard of them. I'd want reviews from real people. I tend to stick with what I know.",
+         "trust": 2
+        },
+        "context": null,
+        "key": "react/m2/convenience-buyers-1/s0",
+        "persona": "convenience-buyers-1",
+        "sample": 0,
+        "segment": "convenience-buyers",
+        "who": "Walt, 23, warehouse manager"
+       },
+       {
+        "answers": {
+         "impression": "Admittedly, clear enough: I got what it is in a couple of seconds. I'm not in a hurry to change anything.",
+         "next": "Look for more information first",
+         "offer": "Right, less hassle: they do the boring part for me. I mostly shop on my phone in the evenings.",
+         "relevance": 3,
+         "stop": "Right, I've never heard of them. I'd want reviews from real people. Money is tight for me this month.",
+         "trust": 5
+        },
+        "context": null,
+        "key": "react/m2/careful-researchers-1/s0",
+        "persona": "careful-researchers-1",
+        "sample": 0,
+        "segment": "careful-researchers",
+        "who": "Omar, 61, office manager"
+       },
+       {
+        "answers": {
+         "impression": "Honestly, another thing promising to change my life. I've heard that before. I've been burned by subscriptions before.",
+         "next": "Keep it in mind for later",
+         "offer": "Something about making life easier, but I couldn't tell you what. Reviews from people like me matter more than ads.",
+         "relevance": 2,
+         "stop": "Look, not much. I'd give it a go. Quality matters more to me than price.",
+         "trust": 3
+        },
+        "context": null,
+        "key": "react/m2/occasional-buyers-1/s0",
+        "persona": "occasional-buyers-1",
+        "sample": 0,
+        "segment": "occasional-buyers",
+        "who": "Fatima, 52, firefighter"
+       }
+      ],
+      "title": "Material 2",
+      "url": null
+     }
+    ],
+    "personas": [
+     {
+      "attitude": "pragmatist",
+      "description": "Situation: Lives with his wife in a small town; comfortable but careful.\nHabits: Same supermarket for twenty years; cooks most nights.\nGoals: Keep things simple and healthy.\nPains: Websites that make him create an account.\nBeliefs: Distrusts anything sold as a subscription.\nVoice: Measured, polite, asks a lot of questions.",
+      "id": "deal-hunters-1",
+      "name": "Vera, 61, vet nurse",
+      "segment": "deal-hunters",
+      "written": true
+     },
+     {
+      "attitude": "sceptic",
+      "description": "Situation: Part-time barista, shares a flat, very little spare cash.\nHabits: Lives on student discounts and whatever is on offer.\nGoals: Save money without eating badly.\nPains: Rent takes most of what he earns.\nBeliefs: Free trials are a trap until proven otherwise.\nVoice: Casual, jokey.",
+      "id": "convenience-buyers-1",
+      "name": "Walt, 23, warehouse manager",
+      "segment": "convenience-buyers",
+      "written": true
+     },
+     {
+      "attitude": "enthusiast",
+      "description": "Situation: Lives with his wife in a small town; comfortable but careful.\nHabits: Same supermarket for twenty years; cooks most nights.\nGoals: Keep things simple and healthy.\nPains: Websites that make him create an account.\nBeliefs: Distrusts anything sold as a subscription.\nVoice: Measured, polite, asks a lot of questions.",
+      "id": "careful-researchers-1",
+      "name": "Omar, 61, office manager",
+      "segment": "careful-researchers",
+      "written": true
+     },
+     {
+      "attitude": "indifferent",
+      "description": "Situation: Shift work, two teenagers at home, money is watched closely.\nHabits: Shops at the discount store on his day off.\nGoals: Keep the family fed on a fixed budget.\nPains: Prices creeping up every month.\nBeliefs: Trusts what his brother recommends.\nVoice: Plain-spoken, short sentences.",
+      "id": "occasional-buyers-1",
+      "name": "Fatima, 52, firefighter",
+      "segment": "occasional-buyers",
+      "written": true
+     }
+    ],
+    "population": {
+     "description": "US adults who bought something online in the last three months",
+     "name": "Online shoppers",
+     "segments": [
+      {
+       "id": "deal-hunters",
+       "name": "Deal hunters",
+       "weight": 0.3
+      },
+      {
+       "id": "convenience-buyers",
+       "name": "Convenience buyers",
+       "weight": 0.3
+      },
+      {
+       "id": "careful-researchers",
+       "name": "Careful researchers",
+       "weight": 0.2
+      },
+      {
+       "id": "occasional-buyers",
+       "name": "Occasional buyers",
+       "weight": 0.2
+      }
+     ],
+     "source": "library"
+    },
+    "prompt_version": "2026-12-03.2",
+    "questions": [
+     {
+      "id": "impression",
+      "text": "What is your honest first impression, in the first few seconds?",
+      "type": "open"
+     },
+     {
+      "id": "offer",
+      "text": "In your own words, what is this offering you?",
+      "type": "open"
+     },
+     {
+      "id": "relevance",
+      "labels": {
+       "1": "Not at all relevant",
+       "5": "Very relevant"
+      },
+      "max": 5,
+      "min": 1,
+      "options": [
+       "1 (Not at all relevant)",
+       "2",
+       "3",
+       "4",
+       "5 (Very relevant)"
+      ],
+      "text": "How relevant is this to you?",
+      "type": "scale"
+     },
+     {
+      "id": "trust",
+      "labels": {
+       "1": "Not at all",
+       "5": "Completely"
+      },
+      "max": 5,
+      "min": 1,
+      "options": [
+       "1 (Not at all)",
+       "2",
+       "3",
+       "4",
+       "5 (Completely)"
+      ],
+      "text": "How much do you trust what it says?",
+      "type": "scale"
+     },
+     {
+      "id": "stop",
+      "text": "What, if anything, would stop you from going further?",
+      "type": "open"
+     },
+     {
+      "id": "next",
+      "options": [
+       "Take the step it asks for",
+       "Look for more information first",
+       "Keep it in mind for later",
+       "Ignore it"
+      ],
+      "text": "What would you do next?",
+      "type": "choice"
+     }
+    ],
+    "summary": "\"ad.md\" is trusted more than \"Material 2\" (3.8 against 3.4 of 5).",
+    "type": "reactions"
+   }
+  },
+  "survey": {
+   "calls": [],
+   "default_level": "quick",
+   "planned": 29,
+   "result": {
+    "calls": {
+     "done": 29,
+     "failed": 0,
+     "planned": 29
+    },
+    "cautions": [
+     {
+      "code": "level_unanchored",
+      "questions": [
+       "q1",
+       "q2"
+      ],
+      "text": "The overall level is the model's estimate. On real survey data, the overall share was 8 to 18 points off on every model level we tested, while differences between groups came out closer. Add an anchor, a real number you already know, to pin the level."
+     },
+     {
+      "code": "differences_unverified",
+      "questions": [
+       "q1",
+       "q2"
+      ],
+      "text": "Segment differences are flagged, not verified. Where real groups do not differ, described segments can still show differences two to three times the real spread. They become checkable once this population has a track record."
+     },
+     {
+      "code": "panel_count",
+      "questions": [
+       "q1",
+       "q2"
+      ],
+      "text": "The panel count is how the simulated voices answered. Voices give reasons, not shares: read the shares for how many would choose each option."
+     }
+    ],
+    "complete": true,
+    "mark": {
+     "cells": [
+      [
+       0.88,
+       0.12
+      ],
+      [
+       0.385,
+       0.615
+      ],
+      [
+       0.1,
+       0.9
+      ],
+      [
+       0.945,
+       0.055
+      ]
+     ],
+     "flags": [
+      "differs",
+      "differs",
+      "differs",
+      "differs"
+     ],
+     "weights": [
+      0.3,
+      0.3,
+      0.2,
+      0.2
+     ]
+    },
+    "population": {
+     "description": "US adults who bought something online in the last three months",
+     "name": "Online shoppers",
+     "segments": [
+      {
+       "id": "deal-hunters",
+       "name": "Deal hunters",
+       "weight": 0.3
+      },
+      {
+       "id": "convenience-buyers",
+       "name": "Convenience buyers",
+       "weight": 0.3
+      },
+      {
+       "id": "careful-researchers",
+       "name": "Careful researchers",
+       "weight": 0.2
+      },
+      {
+       "id": "occasional-buyers",
+       "name": "Occasional buyers",
+       "weight": 0.2
+      }
+     ],
+     "source": "library"
+    },
+    "prompt_version": "2026-12-03.2",
+    "questions": [
+     {
+      "anchor": null,
+      "id": "q1",
+      "level_noise": 0.024,
+      "noise": 0.005,
+      "options": [
+       "Yes",
+       "No"
+      ],
+      "overall": {
+       "range": [
+        [
+         0.576,
+         0.601
+        ],
+        [
+         0.399,
+         0.424
+        ]
+       ],
+       "shares": [
+        0.5885,
+        0.4115
+       ],
+       "source": "mixture"
+      },
+      "panel": {
+       "counts": [
+        4,
+        4
+       ],
+       "n": 8
+      },
+      "repeats": 2,
+      "segments": [
+       {
+        "difference": [
+         0.2915,
+         -0.2915
+        ],
+        "flag": "differs",
+        "flags": [
+         "differs",
+         "differs"
+        ],
+        "id": "deal-hunters",
+        "name": "Deal hunters",
+        "range": [
+         [
+          0.87,
+          0.89
+         ],
+         [
+          0.11,
+          0.13
+         ]
+        ],
+        "shares": [
+         0.88,
+         0.12
+        ],
+        "verified": false,
+        "weight": 0.3
+       },
+       {
+        "difference": [
+         -0.2035,
+         0.2035
+        ],
+        "flag": "differs",
+        "flags": [
+         "differs",
+         "differs"
+        ],
+        "id": "convenience-buyers",
+        "name": "Convenience buyers",
+        "range": [
+         [
+          0.37,
+          0.4
+         ],
+         [
+          0.6,
+          0.63
+         ]
+        ],
+        "shares": [
+         0.385,
+         0.615
+        ],
+        "verified": false,
+        "weight": 0.3
+       },
+       {
+        "difference": [
+         -0.4885,
+         0.4885
+        ],
+        "flag": "differs",
+        "flags": [
+         "differs",
+         "differs"
+        ],
+        "id": "careful-researchers",
+        "name": "Careful researchers",
+        "range": [
+         [
+          0.09,
+          0.11
+         ],
+         [
+          0.89,
+          0.91
+         ]
+        ],
+        "shares": [
+         0.1,
+         0.9
+        ],
+        "verified": false,
+        "weight": 0.2
+       },
+       {
+        "difference": [
+         0.3565,
+         -0.3565
+        ],
+        "flag": "differs",
+        "flags": [
+         "differs",
+         "differs"
+        ],
+        "id": "occasional-buyers",
+        "name": "Occasional buyers",
+        "range": [
+         [
+          0.93,
+          0.96
+         ],
+         [
+          0.04,
+          0.07
+         ]
+        ],
+        "shares": [
+         0.945,
+         0.055
+        ],
+        "verified": false,
+        "weight": 0.2
+       }
+      ],
+      "text": "Would you try it?",
+      "threshold": 0.05,
+      "type": "yes_no",
+      "undivided": {
+       "range": [
+        [
+         0.36,
+         0.38
+        ],
+        [
+         0.62,
+         0.64
+        ]
+       ],
+       "shares": [
+        0.37,
+        0.63
+       ]
+      },
+      "voices": [
+       {
+        "answer": "Yes",
+        "key": "voice/deal-hunters/0",
+        "segment": "deal-hunters",
+        "who": "Vera, 34, operations lead",
+        "why": "It depends on details I haven't seen yet."
+       },
+       {
+        "answer": "No",
+        "key": "voice/deal-hunters/1",
+        "segment": "deal-hunters",
+        "who": "Walt, 34, operations lead",
+        "why": "It fits what I care about most right now."
+       },
+       {
+        "answer": "No",
+        "key": "voice/convenience-buyers/0",
+        "segment": "convenience-buyers",
+        "who": "Omar, 41, shop owner",
+        "why": "It fits what I care about most right now."
+       },
+       {
+        "answer": "Yes",
+        "key": "voice/convenience-buyers/1",
+        "segment": "convenience-buyers",
+        "who": "Fatima, 41, shop owner",
+        "why": "It depends on details I haven't seen yet."
+       },
+       {
+        "answer": "No",
+        "key": "voice/careful-researchers/0",
+        "segment": "careful-researchers",
+        "who": "Maya, 38, accountant",
+        "why": "That's roughly how I'd react, given my budget."
+       },
+       {
+        "answer": "No",
+        "key": "voice/careful-researchers/1",
+        "segment": "careful-researchers",
+        "who": "Joe, 52, bus driver",
+        "why": "I like the idea, but I'm careful with new things."
+       },
+       {
+        "answer": "Yes",
+        "key": "voice/occasional-buyers/0",
+        "segment": "occasional-buyers",
+        "who": "Rosa, 41, shop owner",
+        "why": "That's roughly how I'd react, given my budget."
+       },
+       {
+        "answer": "Yes",
+        "key": "voice/occasional-buyers/1",
+        "segment": "occasional-buyers",
+        "who": "Tom, 41, shop owner",
+        "why": "That's roughly how I'd react, given my budget."
+       }
+      ]
+     },
+     {
+      "anchor": null,
+      "id": "q2",
+      "level_noise": 0.0222,
+      "noise": 0.0173,
+      "options": [
+       "0",
+       "1",
+       "2",
+       "3",
+       "4",
+       "5",
+       "6",
+       "7",
+       "8",
+       "9",
+       "10"
+      ],
+      "overall": {
+       "mean": 5.002,
+       "range": [
+        [
+         0.09,
+         0.122
+        ],
+        [
+         0.062,
+         0.068
+        ],
+        [
+         0.098,
+         0.117
+        ],
+        [
+         0.051,
+         0.059
+        ],
+        [
+         0.073,
+         0.075
+        ],
+        [
+         0.09,
+         0.098
+        ],
+        [
+         0.163,
+         0.164
+        ],
+        [
+         0.08,
+         0.095
+        ],
+        [
+         0.11,
+         0.121
+        ],
+        [
+         0.038,
+         0.054
+        ],
+        [
+         0.084,
+         0.088
+        ]
+       ],
+       "shares": [
+        0.106,
+        0.065,
+        0.1075,
+        0.055,
+        0.074,
+        0.094,
+        0.1635,
+        0.0875,
+        0.1155,
+        0.046,
+        0.086
+       ],
+       "source": "mixture"
+      },
+      "panel": {
+       "counts": [
+        0,
+        0,
+        2,
+        1,
+        2,
+        1,
+        1,
+        0,
+        0,
+        0,
+        1
+       ],
+       "n": 8
+      },
+      "repeats": 2,
+      "segments": [
+       {
+        "difference": [
+         -0.081,
+         -0.02,
+         0.0125,
+         -0.02,
+         -0.049,
+         0.026,
+         0.0115,
+         0.0225,
+         0.0895,
+         0.084,
+         -0.076
+        ],
+        "flag": "differs",
+        "flags": [
+         "differs",
+         "within_noise",
+         "within_noise",
+         "within_noise",
+         "within_noise",
+         "within_noise",
+         "within_noise",
+         "within_noise",
+         "differs",
+         "differs",
+         "differs"
+        ],
+        "id": "deal-hunters",
+        "mean": 5.82,
+        "name": "Deal hunters",
+        "range": [
+         [
+          0.01,
+          0.04
+         ],
+         [
+          0.03,
+          0.06
+         ],
+         [
+          0.11,
+          0.13
+         ],
+         [
+          0.03,
+          0.04
+         ],
+         [
+          0.02,
+          0.03
+         ],
+         [
+          0.11,
+          0.13
+         ],
+         [
+          0.17,
+          0.18
+         ],
+         [
+          0.1,
+          0.12
+         ],
+         [
+          0.2,
+          0.21
+         ],
+         [
+          0.12,
+          0.14
+         ],
+         [
+          0.01,
+          0.01
+         ]
+        ],
+        "shares": [
+         0.025,
+         0.045,
+         0.12,
+         0.035,
+         0.025,
+         0.12,
+         0.175,
+         0.11,
+         0.205,
+         0.13,
+         0.01
+        ],
+        "verified": false,
+        "weight": 0.3
+       },
+       {
+        "difference": [
+         0.049,
+         -0.05,
+         0.0175,
+         0.0,
+         0.041,
+         -0.054,
+         0.0165,
+         -0.0725,
+         0.0245,
+         -0.046,
+         0.074
+        ],
+        "flag": "differs",
+        "flags": [
+         "within_noise",
+         "differs",
+         "within_noise",
+         "within_noise",
+         "within_noise",
+         "differs",
+         "within_noise",
+         "differs",
+         "within_noise",
+         "within_noise",
+         "differs"
+        ],
+        "id": "convenience-buyers",
+        "mean": 4.995,
+        "name": "Convenience buyers",
+        "range": [
+         [
+          0.15,
+          0.16
+         ],
+         [
+          0.0,
+          0.03
+         ],
+         [
+          0.11,
+          0.14
+         ],
+         [
+          0.05,
+          0.06
+         ],
+         [
+          0.1,
+          0.13
+         ],
+         [
+          0.03,
+          0.05
+         ],
+         [
+          0.18,
+          0.18
+         ],
+         [
+          0.0,
+          0.03
+         ],
+         [
+          0.12,
+          0.16
+         ],
+         [
+          0.0,
+          0.0
+         ],
+         [
+          0.15,
+          0.17
+         ]
+        ],
+        "shares": [
+         0.155,
+         0.015,
+         0.125,
+         0.055,
+         0.115,
+         0.04,
+         0.18,
+         0.015,
+         0.14,
+         0.0,
+         0.16
+        ],
+        "verified": false,
+        "weight": 0.3
+       },
+       {
+        "difference": [
+         -0.091,
+         0.135,
+         -0.0125,
+         0.055,
+         -0.054,
+         0.101,
+         0.0165,
+         0.0425,
+         -0.1055,
+         -0.026,
+         -0.061
+        ],
+        "flag": "differs",
+        "flags": [
+         "differs",
+         "differs",
+         "within_noise",
+         "differs",
+         "differs",
+         "differs",
+         "within_noise",
+         "within_noise",
+         "differs",
+         "within_noise",
+         "differs"
+        ],
+        "id": "careful-researchers",
+        "mean": 4.275,
+        "name": "Careful researchers",
+        "range": [
+         [
+          0.0,
+          0.03
+         ],
+         [
+          0.19,
+          0.21
+         ],
+         [
+          0.09,
+          0.1
+         ],
+         [
+          0.11,
+          0.11
+         ],
+         [
+          0.01,
+          0.03
+         ],
+         [
+          0.18,
+          0.21
+         ],
+         [
+          0.16,
+          0.2
+         ],
+         [
+          0.12,
+          0.14
+         ],
+         [
+          0.0,
+          0.02
+         ],
+         [
+          0.01,
+          0.03
+         ],
+         [
+          0.02,
+          0.03
+         ]
+        ],
+        "shares": [
+         0.015,
+         0.2,
+         0.095,
+         0.11,
+         0.02,
+         0.195,
+         0.18,
+         0.13,
+         0.01,
+         0.02,
+         0.025
+        ],
+        "verified": false,
+        "weight": 0.2
+       },
+       {
+        "difference": [
+         0.139,
+         -0.03,
+         -0.0325,
+         -0.025,
+         0.066,
+         -0.059,
+         -0.0585,
+         0.0325,
+         -0.0655,
+         -0.031,
+         0.064
+        ],
+        "flag": "differs",
+        "flags": [
+         "differs",
+         "within_noise",
+         "within_noise",
+         "within_noise",
+         "differs",
+         "differs",
+         "differs",
+         "within_noise",
+         "differs",
+         "within_noise",
+         "differs"
+        ],
+        "id": "occasional-buyers",
+        "mean": 4.515,
+        "name": "Occasional buyers",
+        "range": [
+         [
+          0.21,
+          0.28
+         ],
+         [
+          0.01,
+          0.06
+         ],
+         [
+          0.07,
+          0.08
+         ],
+         [
+          0.01,
+          0.05
+         ],
+         [
+          0.13,
+          0.15
+         ],
+         [
+          0.03,
+          0.04
+         ],
+         [
+          0.09,
+          0.12
+         ],
+         [
+          0.1,
+          0.14
+         ],
+         [
+          0.03,
+          0.07
+         ],
+         [
+          0.0,
+          0.03
+         ],
+         [
+          0.14,
+          0.16
+         ]
+        ],
+        "shares": [
+         0.245,
+         0.035,
+         0.075,
+         0.03,
+         0.14,
+         0.035,
+         0.105,
+         0.12,
+         0.05,
+         0.015,
+         0.15
+        ],
+        "verified": false,
+        "weight": 0.2
+       }
+      ],
+      "text": "How likely are you to recommend it?",
+      "threshold": 0.05,
+      "type": "scale",
+      "undivided": {
+       "mean": 5.27,
+       "range": [
+        [
+         0.09,
+         0.09
+        ],
+        [
+         0.01,
+         0.04
+        ],
+        [
+         0.13,
+         0.14
+        ],
+        [
+         0.15,
+         0.19
+        ],
+        [
+         0.0,
+         0.02
+        ],
+        [
+         0.05,
+         0.06
+        ],
+        [
+         0.07,
+         0.12
+        ],
+        [
+         0.1,
+         0.12
+        ],
+        [
+         0.07,
+         0.09
+        ],
+        [
+         0.12,
+         0.14
+        ],
+        [
+         0.09,
+         0.11
+        ]
+       ],
+       "shares": [
+        0.09,
+        0.025,
+        0.135,
+        0.17,
+        0.01,
+        0.055,
+        0.095,
+        0.11,
+        0.08,
+        0.13,
+        0.1
+       ]
+      },
+      "voices": [
+       {
+        "answer": "5",
+        "key": "voice/deal-hunters/0",
+        "segment": "deal-hunters",
+        "who": "Vera, 34, operations lead",
+        "why": "It fits what I care about most right now."
+       },
+       {
+        "answer": "2",
+        "key": "voice/deal-hunters/1",
+        "segment": "deal-hunters",
+        "who": "Walt, 34, operations lead",
+        "why": "I like the idea, but I'm careful with new things."
+       },
+       {
+        "answer": "10",
+        "key": "voice/convenience-buyers/0",
+        "segment": "convenience-buyers",
+        "who": "Omar, 41, shop owner",
+        "why": "It fits what I care about most right now."
+       },
+       {
+        "answer": "2",
+        "key": "voice/convenience-buyers/1",
+        "segment": "convenience-buyers",
+        "who": "Fatima, 41, shop owner",
+        "why": "That's roughly how I'd react, given my budget."
+       },
+       {
+        "answer": "6",
+        "key": "voice/careful-researchers/0",
+        "segment": "careful-researchers",
+        "who": "Maya, 38, accountant",
+        "why": "It fits what I care about most right now."
+       },
+       {
+        "answer": "3",
+        "key": "voice/careful-researchers/1",
+        "segment": "careful-researchers",
+        "who": "Joe, 52, bus driver",
+        "why": "I like the idea, but I'm careful with new things."
+       },
+       {
+        "answer": "4",
+        "key": "voice/occasional-buyers/0",
+        "segment": "occasional-buyers",
+        "who": "Rosa, 41, shop owner",
+        "why": "It depends on details I haven't seen yet."
+       },
+       {
+        "answer": "4",
+        "key": "voice/occasional-buyers/1",
+        "segment": "occasional-buyers",
+        "who": "Tom, 41, shop owner",
+        "why": "I like the idea, but I'm careful with new things."
+       }
+      ]
+     },
+     {
+      "id": "q3",
+      "text": "What would stop you?",
+      "themes": [
+       {
+        "by_segment": {
+         "convenience-buyers": 2,
+         "deal-hunters": 1
+        },
+        "count": 3,
+        "name": "Time and convenience",
+        "quotes": [
+         {
+          "key": "voice/deal-hunters/1",
+          "segment": "deal-hunters",
+          "text": "Anything that saves me time on a weeknight gets my attention.",
+          "who": "Walt, 34, operations lead"
+         },
+         {
+          "key": "voice/convenience-buyers/0",
+          "segment": "convenience-buyers",
+          "text": "Anything that saves me time on a weeknight gets my attention.",
+          "who": "Omar, 41, shop owner"
+         },
+         {
+          "key": "voice/convenience-buyers/1",
+          "segment": "convenience-buyers",
+          "text": "I'd only use it if it fits into my routine without extra steps.",
+          "who": "Fatima, 41, shop owner"
+         }
+        ],
+        "summary": "People mention time and convenience."
+       },
+       {
+        "by_segment": {
+         "deal-hunters": 1,
+         "occasional-buyers": 1
+        },
+        "count": 2,
+        "name": "Fit for my situation",
+        "quotes": [
+         {
+          "key": "voice/deal-hunters/0",
+          "segment": "deal-hunters",
+          "text": "It doesn't quite fit how my household works, to be honest.",
+          "who": "Vera, 34, operations lead"
+         },
+         {
+          "key": "voice/occasional-buyers/0",
+          "segment": "occasional-buyers",
+          "text": "It doesn't quite fit how my household works, to be honest.",
+          "who": "Rosa, 41, shop owner"
+         }
+        ],
+        "summary": "People mention fit for my situation."
+       },
+       {
+        "by_segment": {
+         "careful-researchers": 1,
+         "occasional-buyers": 1
+        },
+        "count": 2,
+        "name": "Price and value",
+        "quotes": [
+         {
+          "key": "voice/careful-researchers/1",
+          "segment": "careful-researchers",
+          "text": "Honestly it comes down to price: I'd need to see it's worth the money.",
+          "who": "Joe, 52, bus driver"
+         },
+         {
+          "key": "voice/occasional-buyers/1",
+          "segment": "occasional-buyers",
+          "text": "If it costs more than what I use now, I'm not switching.",
+          "who": "Tom, 41, shop owner"
+         }
+        ],
+        "summary": "People mention price and value."
+       },
+       {
+        "by_segment": {
+         "careful-researchers": 1
+        },
+        "count": 1,
+        "name": "Trust and proof",
+        "quotes": [
+         {
+          "key": "voice/careful-researchers/0",
+          "segment": "careful-researchers",
+          "text": "I'd want to read some real reviews before I believe the claims.",
+          "who": "Maya, 38, accountant"
+         }
+        ],
+        "summary": "People mention trust and proof."
+       }
+      ],
+      "type": "open",
+      "voices": [
+       {
+        "answer": "It doesn't quite fit how my household works, to be honest.",
+        "key": "voice/deal-hunters/0",
+        "segment": "deal-hunters",
+        "who": "Vera, 34, operations lead",
+        "why": "It fits what I care about most right now."
+       },
+       {
+        "answer": "Anything that saves me time on a weeknight gets my attention.",
+        "key": "voice/deal-hunters/1",
+        "segment": "deal-hunters",
+        "who": "Walt, 34, operations lead",
+        "why": "I'm not convinced it's worth it for me."
+       },
+       {
+        "answer": "Anything that saves me time on a weeknight gets my attention.",
+        "key": "voice/convenience-buyers/0",
+        "segment": "convenience-buyers",
+        "who": "Omar, 41, shop owner",
+        "why": "I'm not convinced it's worth it for me."
+       },
+       {
+        "answer": "I'd only use it if it fits into my routine without extra steps.",
+        "key": "voice/convenience-buyers/1",
+        "segment": "convenience-buyers",
+        "who": "Fatima, 41, shop owner",
+        "why": "It depends on details I haven't seen yet."
+       },
+       {
+        "answer": "I'd want to read some real reviews before I believe the claims.",
+        "key": "voice/careful-researchers/0",
+        "segment": "careful-researchers",
+        "who": "Maya, 38, accountant",
+        "why": "I'm not convinced it's worth it for me."
+       },
+       {
+        "answer": "Honestly it comes down to price: I'd need to see it's worth the money.",
+        "key": "voice/careful-researchers/1",
+        "segment": "careful-researchers",
+        "who": "Joe, 52, bus driver",
+        "why": "That's roughly how I'd react, given my budget."
+       },
+       {
+        "answer": "It doesn't quite fit how my household works, to be honest.",
+        "key": "voice/occasional-buyers/0",
+        "segment": "occasional-buyers",
+        "who": "Rosa, 41, shop owner",
+        "why": "That's roughly how I'd react, given my budget."
+       },
+       {
+        "answer": "If it costs more than what I use now, I'm not switching.",
+        "key": "voice/occasional-buyers/1",
+        "segment": "occasional-buyers",
+        "who": "Tom, 41, shop owner",
+        "why": "That's roughly how I'd react, given my budget."
+       }
+      ]
+     }
+    ],
+    "summary": "Across 3 questions, the largest difference is on \"Would you try it?\": Careful researchers say \"Yes\" less often (−49 points).",
+    "type": "survey"
+   }
+  },
+  "variants": {
+   "calls": [],
+   "default_level": "quick",
+   "planned": 22,
+   "result": {
+    "calls": {
+     "done": 22,
+     "failed": 0,
+     "planned": 22
+    },
+    "cautions": [
+     {
+      "code": "level_unanchored",
+      "text": "First-choice shares are the model's estimate of how a group splits, not a forecast of clicks or sales. Use the order and the differences, and a live test for the exact shares."
+     },
+     {
+      "code": "differences_unverified",
+      "text": "Preferences by segment are the model's estimate and are not verified. Where real groups do not differ, described segments can still show differences two to three times the real spread; they become checkable once this population has a track record."
+     }
+    ],
+    "checks": {
+     "checks": [
+      {
+       "grade": "good",
+       "key": "order",
+       "label": "Same winner in both orders",
+       "note": "Across 6 pairs. The rest flipped when the texts swapped places, and count as draws.",
+       "shown": "100%",
+       "value": 1.0,
+       "warning": "the judge often changed its mind when the two texts swapped places"
+      },
+      {
+       "grade": "good",
+       "key": "position",
+       "label": "First-shown text wins",
+       "note": "50% means no position bias. Each text is shown first about half the time, so the bias cancels out of the ranking, but verdicts swayed by position carry less information.",
+       "shown": "50%",
+       "value": 0.5,
+       "warning": "the judge strongly favoured whichever text it read first"
+      },
+      {
+       "grade": null,
+       "key": "split",
+       "label": "Split-half reliability",
+       "note": "Needs more comparisons.",
+       "shown": "-",
+       "value": null,
+       "warning": "rankings built from two halves of the comparisons disagree, so more rounds would help"
+      },
+      {
+       "grade": null,
+       "key": "agreement",
+       "label": "Verdicts the ranking explains",
+       "note": "Share of verdicts where the higher-rated item won. The rest are upsets: noise, or preferences that don't fit one scale.",
+       "shown": "100%",
+       "value": 1.0,
+       "warning": ""
+      },
+      {
+       "grade": null,
+       "key": "length",
+       "label": "Length vs rating",
+       "note": "Rank correlation between word count and rating. A strong value may be real, or the judge rewarding shorter texts.",
+       "shown": "-0.20",
+       "value": -0.2,
+       "warning": "ratings follow length closely, which may mean the judge rewards shorter texts"
+      }
+     ],
+     "grade": "good",
+     "line": "The judge was consistent: same winner in both orders 100%, first-shown text wins 50%."
+    },
+    "complete": true,
+    "decision": "Which ad would you click?",
+    "mark": {
+     "cells": [
+      [
+       0.71,
+       0.12,
+       0.11,
+       0.06
+      ],
+      [
+       0.61,
+       0.2,
+       0.155,
+       0.035
+      ],
+      [
+       0.7,
+       0.085,
+       0.17,
+       0.045
+      ],
+      [
+       0.68,
+       0.16,
+       0.11,
+       0.05
+      ]
+     ],
+     "flags": [
+      "within_noise",
+      "differs",
+      "differs",
+      "within_noise"
+     ],
+     "weights": [
+      0.3,
+      0.3,
+      0.2,
+      0.2
+     ]
+    },
+    "noise": 0.0149,
+    "options": [
+     "v1",
+     "v2",
+     "v3",
+     "v4"
+    ],
+    "overall": {
+     "range": [
+      [
+       0.045,
+       0.05
+      ],
+      [
+       0.659,
+       0.685
+      ],
+      [
+       0.141,
+       0.149
+      ],
+      [
+       0.124,
+       0.147
+      ]
+     ],
+     "shares": [
+      0.0475,
+      0.672,
+      0.145,
+      0.1355
+     ],
+     "source": "mixture",
+     "top": "v2"
+    },
+    "population": {
+     "description": "US adults who bought something online in the last three months",
+     "name": "Online shoppers",
+     "segments": [
+      {
+       "id": "deal-hunters",
+       "name": "Deal hunters",
+       "weight": 0.3
+      },
+      {
+       "id": "convenience-buyers",
+       "name": "Convenience buyers",
+       "weight": 0.3
+      },
+      {
+       "id": "careful-researchers",
+       "name": "Careful researchers",
+       "weight": 0.2
+      },
+      {
+       "id": "occasional-buyers",
+       "name": "Occasional buyers",
+       "weight": 0.2
+      }
+     ],
+     "source": "library"
+    },
+    "prompt_version": "2026-12-03.2",
+    "ranking": [
+     {
+      "could_be_first": true,
+      "failed": 0,
+      "id": "v2",
+      "losses": 0,
+      "p_first": 0.908,
+      "rank": 1,
+      "rank_range": [
+       1,
+       2
+      ],
+      "reasons": [
+       "This one says what you get in fewer words.",
+       "This one feels less like an advert.",
+       "This one names a concrete benefit; the other stays vague."
+      ],
+      "text": "Bike repair, done right",
+      "title": null,
+      "wins": 6
+     },
+     {
+      "could_be_first": true,
+      "failed": 0,
+      "id": "v4",
+      "losses": 2,
+      "p_first": 0.088,
+      "rank": 2,
+      "rank_range": [
+       1,
+       3
+      ],
+      "reasons": [
+       "This one says what you get in fewer words.",
+       "This one is clearer about who it is for.",
+       "This one names a concrete benefit; the other stays vague."
+      ],
+      "text": "Your bike, serviced while you work",
+      "title": null,
+      "wins": 4
+     },
+     {
+      "could_be_first": false,
+      "failed": 0,
+      "id": "v3",
+      "losses": 4,
+      "p_first": 0.004,
+      "rank": 3,
+      "rank_range": [
+       2,
+       4
+      ],
+      "reasons": [
+       "This one sounds more like something a real person would say."
+      ],
+      "text": "Mobile bike mechanics in your area",
+      "title": null,
+      "wins": 2
+     },
+     {
+      "could_be_first": false,
+      "failed": 0,
+      "id": "v1",
+      "losses": 6,
+      "p_first": 0.0,
+      "rank": 4,
+      "rank_range": [
+       3,
+       4
+      ],
+      "reasons": [],
+      "text": "Flat tyre? Fixed by tonight",
+      "title": null,
+      "wins": 0
+     }
+    ],
+    "segments": [
+     {
+      "agrees_with_overall": true,
+      "difference": [
+       0.0125,
+       0.038,
+       -0.025,
+       -0.0255
+      ],
+      "flag": "within_noise",
+      "id": "deal-hunters",
+      "name": "Deal hunters",
+      "range": [
+       [
+        0.06,
+        0.06
+       ],
+       [
+        0.68,
+        0.74
+       ],
+       [
+        0.11,
+        0.13
+       ],
+       [
+        0.09,
+        0.13
+       ]
+      ],
+      "shares": [
+       0.06,
+       0.71,
+       0.12,
+       0.11
+      ],
+      "top": "v2",
+      "verified": false,
+      "weight": 0.3
+     },
+     {
+      "agrees_with_overall": true,
+      "difference": [
+       -0.0125,
+       -0.062,
+       0.055,
+       0.0195
+      ],
+      "flag": "differs",
+      "id": "convenience-buyers",
+      "name": "Convenience buyers",
+      "range": [
+       [
+        0.03,
+        0.04
+       ],
+       [
+        0.61,
+        0.61
+       ],
+       [
+        0.2,
+        0.2
+       ],
+       [
+        0.15,
+        0.16
+       ]
+      ],
+      "shares": [
+       0.035,
+       0.61,
+       0.2,
+       0.155
+      ],
+      "top": "v2",
+      "verified": false,
+      "weight": 0.3
+     },
+     {
+      "agrees_with_overall": true,
+      "difference": [
+       -0.0025,
+       0.028,
+       -0.06,
+       0.0345
+      ],
+      "flag": "differs",
+      "id": "careful-researchers",
+      "name": "Careful researchers",
+      "range": [
+       [
+        0.03,
+        0.06
+       ],
+       [
+        0.69,
+        0.71
+       ],
+       [
+        0.07,
+        0.1
+       ],
+       [
+        0.16,
+        0.18
+       ]
+      ],
+      "shares": [
+       0.045,
+       0.7,
+       0.085,
+       0.17
+      ],
+      "top": "v2",
+      "verified": false,
+      "weight": 0.2
+     },
+     {
+      "agrees_with_overall": true,
+      "difference": [
+       0.0025,
+       0.008,
+       0.015,
+       -0.0255
+      ],
+      "flag": "within_noise",
+      "id": "occasional-buyers",
+      "name": "Occasional buyers",
+      "range": [
+       [
+        0.04,
+        0.06
+       ],
+       [
+        0.67,
+        0.69
+       ],
+       [
+        0.15,
+        0.17
+       ],
+       [
+        0.1,
+        0.12
+       ]
+      ],
+      "shares": [
+       0.05,
+       0.68,
+       0.16,
+       0.11
+      ],
+      "top": "v2",
+      "verified": false,
+      "weight": 0.2
+     }
+    ],
+    "summary": "\"Bike repair, done right\" leads, but \"Your bike, serviced while you work\" could also be first.",
+    "type": "variants",
+    "undivided": {
+     "range": [
+      [
+       0.05,
+       0.06
+      ],
+      [
+       0.68,
+       0.7
+      ],
+      [
+       0.07,
+       0.08
+      ],
+      [
+       0.17,
+       0.19
+      ]
+     ],
+     "shares": [
+      0.055,
+      0.69,
+      0.075,
+      0.18
+     ],
+     "top": "v2"
+    }
+   }
+  }
+ },
+ "types": [
+  "chat",
+  "experiment",
+  "market",
+  "population",
+  "reactions",
+  "survey",
+  "variants"
+ ]
+}

@@ -41,7 +41,7 @@ class MockProvider:
         self.calls = 0
         self._fail_rng = random.Random(seed)  # failures vary between attempts; verdicts do not
 
-    async def complete(self, system: str, user: str) -> Completion:
+    async def complete(self, system: str, user: str, images: object = None, max_tokens: object = None) -> Completion:
         self.calls += 1
         from ..judge import read_prompt  # here, not at the top: judge imports the providers package
 

@@ -7,7 +7,18 @@ from typing import Any
 
 import httpx
 
-from .base import Completion, Pace, ProviderError, backoff, is_local, retry_after, status_error, unreachable
+from .base import (
+    Completion,
+    Pace,
+    ProviderError,
+    backoff,
+    image_blocks,
+    image_caption,
+    is_local,
+    retry_after,
+    status_error,
+    unreachable,
+)
 from .openai_compat import error_message
 
 ANTHROPIC_URL = "https://api.anthropic.com"
@@ -34,13 +45,24 @@ class AnthropicProvider:
             timeout=httpx.Timeout(300, connect=CONNECT_TIMEOUT),
         )
 
-    async def complete(self, system: str, user: str) -> Completion:
+    async def complete(self, system: str, user: str, images: Any = None, max_tokens: int | None = None) -> Completion:
+        """One reply. ``max_tokens`` caps this reply instead of the provider's own cap."""
+        content: Any = user
+        blocks = image_blocks(images)
+        if blocks:
+            content = []
+            for i, (media_type, data) in enumerate(blocks):
+                caption = image_caption(i, len(blocks))
+                if caption:
+                    content.append({"type": "text", "text": caption})
+                content.append({"type": "image", "source": {"type": "base64", "media_type": media_type, "data": data}})
+            content.append({"type": "text", "text": user})
         body: dict[str, Any] = {
             "model": self.model,
-            "max_tokens": self.max_tokens,
+            "max_tokens": self.max_tokens if max_tokens is None else int(max_tokens),
             # The system prompt is identical across a run, so cache it.
             "system": [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
-            "messages": [{"role": "user", "content": user}],
+            "messages": [{"role": "user", "content": content}],
         }
         if self.temperature is not None:
             body["temperature"] = self.temperature

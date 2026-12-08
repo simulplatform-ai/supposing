@@ -63,7 +63,7 @@ uvx supposing ask "Would you try a meal-kit subscription?"
 uvx supposing survey -q "Would you try a meal-kit subscription?" -o Yes No
 ```
 
-From Python, `Client().chats` and `Client().simulations.run({...})` in `supposing.cloud`. From an agent, the simulation tools are in `supposing mcp` and the hosted MCP server. [Simulation docs](https://supposing.app/docs/) · [Quickstart](https://supposing.app/docs/quickstart)
+From Python, `Client().chats` and `Client().simulations.run({...})` in `supposing.cloud`. From an agent, the simulation tools are in `supposing mcp` and the hosted MCP server. [Simulation docs](https://supposing.app/docs) · [Quickstart](https://supposing.app/docs/quickstart)
 
 ## Try it in a minute, with no API key
 

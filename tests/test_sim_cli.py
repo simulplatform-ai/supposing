@@ -113,7 +113,7 @@ CHAT = DATA["results"]["chat"]["result"]
 def test_ask_chats_with_a_population_then_replies_in_the_same_chat(api, capsys):
     code, doc = run_json(capsys, "ask", Q, "-p", "library:online-shoppers")
     assert code == 7 and doc["error"]["code"] == "confirmation_required" and "--yes to send" in doc["error"]["hint"]
-    assert doc["error"]["message"].startswith("This message would spend money: library:online-shoppers, 4 model calls")
+    assert doc["error"]["message"].startswith("This message would spend money: Online shoppers (4 segments) with quick (anthropic/claude-haiku-5.5), 4 model calls")
     assert api.sim.chats == {}  # nothing was started, not even the (free) chat
     code, out, err = run_cli(capsys, "ask", Q, "-p", "library:online-shoppers", "--yes")
     assert code == 0, err
@@ -158,6 +158,12 @@ def test_ask_estimate_a_mock_chat_and_its_refusals(api, capsys):
     assert code == 2 and doc["error"]["code"] == "usage" and "supposing ask" in doc["error"]["hint"]
     code, doc = run_json(capsys, "ask", "--chat", str(uuid.uuid4()), Q, "-m", "quick")
     assert code == 2 and "keeps the population and the model" in doc["error"]["message"]
+    sent = len(api.sim.bodies)  # a level, never a model id (2026-12-07); a level's own id is sent as its level
+    code, doc = run_json(capsys, "ask", Q, "-m", "openai/gpt-6-luna", "--estimate")
+    assert code == 2 and doc["error"]["code"] == "invalid_model" and "level" in doc["error"]["hint"]
+    assert len(api.sim.bodies) == sent
+    code, doc = run_json(capsys, "ask", Q, "-m", "anthropic/claude-opus-5.5", "--estimate")
+    assert code == 0 and api.sim.bodies[-1]["model"] == "thorough"
     code, doc = run_json(capsys, "ask", Q, "-p", "none")
     assert code == 2 and "with a population" in doc["error"]["message"]
     api.balance = 0.0001
@@ -411,7 +417,13 @@ def test_populations_library_and_a_file(api, capsys, tmp_path):
     code, doc = run_json(capsys, "populations", "list", "--library")
     assert code == 0 and doc["data"][0]["id"] == "library:us-adults-age-party" and doc["data"][0]["validated"]
     code, out, _ = run_cli(capsys, "populations", "get", "library:online-shoppers")
-    assert code == 0 and "Deal hunters" in out and "not validated" in out
+    assert code == 0 and "Deal hunters" in out and "Source: Starter" in out
+    assert not any(w in out for w in ("validated", "Measured", "assumptions"))  # the app's words (sp-9jln.550)
+    code, out, _ = run_cli(capsys, "populations", "get", "library:us-adults-age-party")
+    assert code == 0 and "Source: Starter" in out and "Built from Twin-2K-500" in out and "Licence: " in out
+    assert not any(w in out for w in ("validated", "Measured", "15.5", "0.85"))
+    code, out, _ = run_cli(capsys, "populations", "list", "--library")
+    assert code == 0 and out.startswith("starter ") and "validated" not in out and "described" not in out
     out_file = tmp_path / "dogs.json"
     code, out, _ = run_cli(capsys, "populations", "create", "--name", "Dogs", "--description", "US dog owners",
                            "--segment", "City=In flats", "--segment", "Country=With yards", "--out", str(out_file))
@@ -438,6 +450,34 @@ def test_populations_in_the_workspace(api, capsys):
     assert code == 0 and doc == {"deleted": pid}
     code, doc = run_json(capsys, "populations", "delete", "library:online-shoppers")
     assert code == 5 and doc["error"]["code"] == "population_read_only"
+
+
+def test_customers_become_a_population_and_its_personas(api, capsys, tmp_path):
+    table = tmp_path / "customers.csv"
+    table.write_text("name,plan,orders\nAna,weekly,12\nBo,monthly,2\nCy,weekly,9\n")
+    code, out, err = run_cli(capsys, "populations", "import", str(table), "--by", "plan")
+    assert code == 0, err
+    pid = out.strip()
+    assert "2 segments from 3 rows, 3 personas, your customers" in err
+    code, doc = run_json(capsys, "personas", "list", pid)
+    assert code == 0 and [p["name"] for p in doc["personas"]] == ["Ana", "Bo", "Cy"]
+    more = tmp_path / "more.json"
+    more.write_text(json.dumps([{"name": "Di", "plan": "monthly"}]))
+    code, doc = run_json(capsys, "personas", "add", pid, str(more), "--segment-column", "plan")
+    assert code == 0 and doc["n_personas"] == 4 and doc["personas"][-1]["segment"] == "monthly"
+    code, doc = run_json(capsys, "personas", "add", pid, "--name", "Eve, 30, nurse", "--segment", "weekly",
+                         "--attr", "plan=Pro", "--description", "Night shifts")
+    assert code == 0 and doc["personas"][-1]["attributes"] == {"plan": "Pro"} and doc["personas"][-1]["origin"] == "own"
+    code, doc = run_json(capsys, "personas", "edit", pid, "r2", "--description", "Moved to weekly")
+    assert code == 0 and doc["personas"][1]["description"] == "Moved to weekly"
+    code, doc = run_json(capsys, "personas", "remove", pid, "r1")
+    assert code == 0 and doc == {"removed": ["r1"]}
+    code, doc = run_json(capsys, "personas", "remove", pid, "r1")
+    assert code != 0 and doc["error"]["code"] == "persona_not_found"
+    code, doc = run_json(capsys, "personas", "add", pid)
+    assert code == 2 and doc["error"]["code"] == "usage"
+    code, doc = run_json(capsys, "personas", "edit", pid, "r2", "--attr", "oops")
+    assert code == 2
 
 
 def test_generate_a_population_then_simulate_it(api, capsys, tmp_path):

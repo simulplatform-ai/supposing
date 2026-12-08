@@ -222,11 +222,9 @@
       ],
       "yes_no": true
      },
-     "prompt_tokens": 1039,
+     "prompt_tokens": 1145,
      "reply": "{\"yes_no\": true, \"of_ten\": 5, \"people\": [{\"n\": 1, \"says\": \"Yes, that would save me time most weeks.\", \"stance\": \"yes\", \"who\": \"Erin\"}, {\"n\": 2, \"says\": \"Sounds like something I'd actually use.\", \"stance\": \"yes\", \"who\": \"Ben\"}, {\"n\": 3, \"says\": \"No, I can't see myself paying for that.\", \"stance\": \"no\", \"who\": \"Lena\"}, {\"n\": 4, \"says\": \"Not for me. I already have a way of doing this.\", \"stance\": \"no\", \"who\": \"Priya\"}]}",
-     "status": "done",
-     "system": "(the system prompt)",
-     "user": "(the prompt for seg/deal-hunters)"
+     "status": "done"
     },
     {
      "completion_tokens": 108,
@@ -263,11 +261,9 @@
       ],
       "yes_no": true
      },
-     "prompt_tokens": 1036,
+     "prompt_tokens": 1142,
      "reply": "{\"yes_no\": true, \"of_ten\": 8, \"people\": [{\"n\": 1, \"says\": \"Sounds like something I'd actually use.\", \"stance\": \"yes\", \"who\": \"Nadia\"}, {\"n\": 2, \"says\": \"Yes, that would save me time most weeks.\", \"stance\": \"yes\", \"who\": \"Daniel\"}, {\"n\": 3, \"says\": \"Maybe. I'd want to see it working first.\", \"stance\": \"unsure\", \"who\": \"Grace\"}, {\"n\": 4, \"says\": \"I'd give it a go, as long as it does what it says.\", \"stance\": \"yes\", \"who\": \"Hugo\"}]}",
-     "status": "done",
-     "system": "(the system prompt)",
-     "user": "(the prompt for seg/convenience-buyers)"
+     "status": "done"
     },
     {
      "completion_tokens": 108,
@@ -304,11 +300,9 @@
       ],
       "yes_no": true
      },
-     "prompt_tokens": 1041,
+     "prompt_tokens": 1147,
      "reply": "{\"yes_no\": true, \"of_ten\": 5, \"people\": [{\"n\": 1, \"says\": \"Not for me. I already have a way of doing this.\", \"stance\": \"no\", \"who\": \"Vera\"}, {\"n\": 2, \"says\": \"Yes, that would save me time most weeks.\", \"stance\": \"yes\", \"who\": \"Walt\"}, {\"n\": 3, \"says\": \"I'd give it a go, as long as it does what it says.\", \"stance\": \"yes\", \"who\": \"Omar\"}, {\"n\": 4, \"says\": \"No, I can't see myself paying for that.\", \"stance\": \"no\", \"who\": \"Fatima\"}]}",
-     "status": "done",
-     "system": "(the system prompt)",
-     "user": "(the prompt for seg/careful-researchers)"
+     "status": "done"
     },
     {
      "completion_tokens": 106,
@@ -345,11 +339,9 @@
       ],
       "yes_no": true
      },
-     "prompt_tokens": 1043,
+     "prompt_tokens": 1149,
      "reply": "{\"yes_no\": true, \"of_ten\": 2, \"people\": [{\"n\": 1, \"says\": \"Maybe. I'd want to see it working first.\", \"stance\": \"unsure\", \"who\": \"Maya\"}, {\"n\": 2, \"says\": \"Sounds like something I'd actually use.\", \"stance\": \"yes\", \"who\": \"Joe\"}, {\"n\": 3, \"says\": \"No, I can't see myself paying for that.\", \"stance\": \"no\", \"who\": \"Rosa\"}, {\"n\": 4, \"says\": \"I'd need to know more before I say either way.\", \"stance\": \"unsure\", \"who\": \"Tom\"}]}",
-     "status": "done",
-     "system": "(the system prompt)",
-     "user": "(the prompt for seg/occasional-buyers)"
+     "status": "done"
     }
    ],
    "default_level": "quick",
@@ -389,6 +381,7 @@
      "name": "Online shoppers"
     },
     "prompt_version": "2026-12-03.2",
+    "segment_ids": null,
     "segments": [
      {
       "call": "seg/deal-hunters",
@@ -600,26 +593,15 @@
       "text": "Revenue multiplies the model's estimated shares by your values. Without an anchor it is a way to compare scenarios, not a forecast."
      },
      {
-      "code": "price_sensitivity_overstated",
-      "questions": [],
-      "text": "These scenarios change the price. In our test the direction of every reliable price step came out right, but demand fell 1.2 to 1.4 times faster than in reality, and the best price for revenue was found no better than by choosing the middle one. Read which way demand moves and by roughly how much, not which price is best."
-     },
-     {
       "code": "differences_unverified",
       "questions": [],
-      "text": "Segment differences are flagged, not verified. Where real groups do not differ, described segments can still show differences two to three times the real spread. They become checkable once this population has a track record."
-     },
-     {
-      "code": "price_question",
-      "questions": [],
-      "text": "These scenarios are prices. On buying at a price, real groups barely differ while simulated segments do, so the segment differences here are probably invented."
+      "text": "Segment differences are flagged, not verified. They become checkable once this population has a track record."
      }
     ],
     "complete": true,
     "could_be_best": [
      "49",
-     "59",
-     "69"
+     "59"
     ],
     "curve": [
      {
@@ -651,17 +633,6 @@
      }
     ],
     "elicitation": "joint",
-    "half_effect": {
-     "could_be_best": [
-      "49",
-      "59",
-      "69"
-     ],
-     "keep": 0.5,
-     "leader": "49",
-     "reference": "49"
-    },
-    "leads_at_both": null,
     "level_noise": 0.0143,
     "mark": {
      "cells": [
@@ -685,8 +656,8 @@
      "flags": [
       "within_noise",
       "within_noise",
-      "within_noise",
-      "within_noise"
+      "differs",
+      "differs"
      ],
      "weights": [
       0.3,
@@ -780,15 +751,6 @@
        }
       ],
       "could_be_best": true,
-      "half_effect": {
-       "could_be_best": true,
-       "objective": 11319.0,
-       "objective_range": [
-        11221.0,
-        11417.0
-       ],
-       "share": 0.231
-      },
       "id": "49",
       "name": "$49",
       "objective": 11319.0,
@@ -868,15 +830,6 @@
        }
       ],
       "could_be_best": true,
-      "half_effect": {
-       "could_be_best": true,
-       "objective": 11180.5,
-       "objective_range": [
-        11003.5,
-        11505.0
-       ],
-       "share": 0.1895
-      },
       "id": "59",
       "name": "$59",
       "objective": 8732.0,
@@ -962,16 +915,7 @@
         "verified": false
        }
       ],
-      "could_be_best": true,
-      "half_effect": {
-       "could_be_best": true,
-       "objective": 10548.38,
-       "objective_range": [
-        10384.5,
-        10833.0
-       ],
-       "share": 0.1529
-      },
+      "could_be_best": false,
       "id": "69",
       "name": "$69",
       "objective": 5157.75,
@@ -1010,7 +954,7 @@
     "segment_noise": 0.0139,
     "segment_threshold": 0.05,
     "success": "Yes",
-    "summary": "The share saying \"Yes\" falls from 23% at $49 to 7% at $69 (the model's estimate); any of the 3 prices could bring the most revenue.",
+    "summary": "2 of the 3 prices could bring the most revenue. The share saying \"Yes\" falls from 23% at $49 to 7% at $69 (the model's estimate).",
     "threshold": 0.05,
     "type": "experiment"
    }
@@ -1027,6 +971,21 @@
       "them": 0.2
      },
      "start_by_segment": null,
+     "steady": {
+      "factors": {
+       "a": {
+        "none": 0.2632,
+        "ours": 1.565,
+        "them": 0.6468
+       },
+       "b": {
+        "none": 0.2824,
+        "ours": 1.5647,
+        "them": 0.5765
+       }
+      },
+      "held": true
+     },
      "switching": null
     },
     "best": null,
@@ -1043,11 +1002,7 @@
      },
      {
       "code": "switching_unanchored",
-      "text": "Switching is the model's estimate. Stated switching runs high; give the real share of an offer's customers who leave it in a month to anchor it."
-     },
-     {
-      "code": "price_sensitivity_overstated",
-      "text": "A scenario changes a price. In our test, asking about prices this way got the direction right but overstated how fast demand falls (1.2 to 1.4 times), and did not find the revenue-best price better than choosing the middle one; over many periods the overstatement compounds. No best scenario is named for revenue across prices, and every result is also shown with its differences halved."
+      "text": "Switching is the model's estimate; give the real share of an offer's customers who leave it in a month to anchor it."
      }
     ],
     "complete": true,
@@ -1055,153 +1010,18 @@
      "as-today",
      "cheaper"
     ],
-    "draws_cover": "p_best and vs count paired draws of the transition shares and of who switches among the people: sampling noise only. They do not cover how strongly people really respond, which half_effect tests.",
-    "half_effect": {
-     "keep": 0.5,
-     "leader": "cheaper",
-     "objective": {
-      "as-today": {
-       "customer_share": {
-        "mean": 0.5432,
-        "offer": "ours",
-        "range": [
-         0.4994,
-         0.5947
-        ]
-       },
-       "customer_shares": [
-        {
-         "mean": 0.5432,
-         "name": "Ours",
-         "offer": "ours",
-         "range": [
-          0.4994,
-          0.5947
-         ]
-        },
-        {
-         "mean": 0.4568,
-         "name": "Them",
-         "offer": "them",
-         "range": [
-          0.4053,
-          0.5006
-         ]
-        }
-       ],
-       "end_shares": [
-        {
-         "mean": 0.2504,
-         "name": "Ours",
-         "offer": "ours",
-         "range": [
-          0.216,
-          0.2905
-         ]
-        },
-        {
-         "mean": 0.2101,
-         "name": "Them",
-         "offer": "them",
-         "range": [
-          0.1838,
-          0.239
-         ]
-        },
-        {
-         "mean": 0.5394,
-         "name": "none of these",
-         "offer": "none",
-         "range": [
-          0.5028,
-          0.5793
-         ]
-        }
-       ],
-       "range": [
-        216.0,
-        290.5
-       ],
-       "value": 250.44
-      },
-      "cheaper": {
-       "customer_share": {
-        "mean": 0.5591,
-        "offer": "ours",
-        "range": [
-         0.519,
-         0.6034
-        ]
-       },
-       "customer_shares": [
-        {
-         "mean": 0.5591,
-         "name": "Ours",
-         "offer": "ours",
-         "range": [
-          0.519,
-          0.6034
-         ]
-        },
-        {
-         "mean": 0.4409,
-         "name": "Them",
-         "offer": "them",
-         "range": [
-          0.3966,
-          0.481
-         ]
-        }
-       ],
-       "end_shares": [
-        {
-         "mean": 0.2513,
-         "name": "Ours",
-         "offer": "ours",
-         "range": [
-          0.2238,
-          0.2765
-         ]
-        },
-        {
-         "mean": 0.1976,
-         "name": "Them",
-         "offer": "them",
-         "range": [
-          0.1799,
-          0.218
-         ]
-        },
-        {
-         "mean": 0.5511,
-         "name": "none of these",
-         "offer": "none",
-         "range": [
-          0.5298,
-          0.5784
-         ]
-        }
-       ],
-       "range": [
-        223.8,
-        276.5
-       ],
-       "value": 251.26
-      }
-     },
-     "reference": "as-today"
-    },
+    "draws_cover": "p_best and vs count paired draws of the transition shares and of who switches among the people: sampling noise only. They do not cover how strongly people really respond.",
     "mark": {
      "cells": [
       [
-       0.273,
-       0.1867,
-       0.5403
+       0.0973,
+       0.199,
+       0.7037
       ],
       [
-       0.2307,
-       0.1876,
-       0.5817
+       0.0995,
+       0.199,
+       0.7015
       ]
      ],
      "flags": [
@@ -1281,9 +1101,9 @@
          "none"
         ],
         "used": [
-         0.05,
-         0.015,
-         0.935
+         0.0132,
+         0.0039,
+         0.9829
         ]
        },
        {
@@ -1324,9 +1144,9 @@
          "none"
         ],
         "used": [
-         0.875,
-         0.065,
-         0.06
+         0.8044,
+         0.1017,
+         0.0939
         ]
        },
        {
@@ -1367,9 +1187,9 @@
          "none"
         ],
         "used": [
-         0.08,
-         0.9,
-         0.02
+         0.0517,
+         0.9353,
+         0.0129
         ]
        },
        {
@@ -1410,9 +1230,9 @@
          "none"
         ],
         "used": [
-         0.06,
-         0.015,
-         0.925
+         0.0169,
+         0.0042,
+         0.9788
         ]
        },
        {
@@ -1453,9 +1273,9 @@
          "none"
         ],
         "used": [
-         0.88,
-         0.04,
-         0.08
+         0.8122,
+         0.0626,
+         0.1252
         ]
        },
        {
@@ -1496,9 +1316,9 @@
          "none"
         ],
         "used": [
-         0.06,
-         0.92,
-         0.02
+         0.0346,
+         0.9539,
+         0.0115
         ]
        }
       ]
@@ -1570,9 +1390,9 @@
          "none"
         ],
         "used": [
-         0.06,
-         0.01,
-         0.93
+         0.0158,
+         0.0026,
+         0.9816
         ]
        },
        {
@@ -1613,9 +1433,9 @@
          "none"
         ],
         "used": [
-         0.875,
-         0.055,
-         0.07
+         0.8044,
+         0.0861,
+         0.1096
         ]
        },
        {
@@ -1656,9 +1476,9 @@
          "none"
         ],
         "used": [
-         0.095,
-         0.895,
-         0.01
+         0.0615,
+         0.9321,
+         0.0065
         ]
        },
        {
@@ -1699,9 +1519,9 @@
          "none"
         ],
         "used": [
-         0.05,
-         0.01,
-         0.94
+         0.0141,
+         0.0028,
+         0.9831
         ]
        },
        {
@@ -1742,9 +1562,9 @@
          "none"
         ],
         "used": [
-         0.875,
-         0.035,
-         0.09
+         0.8044,
+         0.0548,
+         0.1408
         ]
        },
        {
@@ -1785,9 +1605,9 @@
          "none"
         ],
         "used": [
-         0.055,
-         0.92,
-         0.025
+         0.0317,
+         0.9539,
+         0.0144
         ]
        }
       ]
@@ -1830,30 +1650,30 @@
         "customers": {
          "none": [
           350.0,
-          332.46,
-          317.62,
-          304.98,
-          292.74,
-          283.66,
-          273.64
+          350.6,
+          351.24,
+          351.88,
+          351.72,
+          351.76,
+          351.84
          ],
          "ours": [
           50.0,
-          68.02,
-          83.24,
-          94.54,
-          104.7,
-          112.16,
-          120.92
+          48.92,
+          48.72,
+          48.32,
+          48.02,
+          48.52,
+          48.64
          ],
          "them": [
           100.0,
-          99.52,
-          99.14,
           100.48,
-          102.56,
-          104.18,
-          105.44
+          100.04,
+          99.8,
+          100.26,
+          99.72,
+          99.52
          ]
         },
         "id": "a",
@@ -1863,30 +1683,30 @@
         "customers": {
          "none": [
           350.0,
-          327.56,
-          310.44,
-          295.68,
-          283.94,
-          274.1,
-          265.8
+          349.82,
+          349.74,
+          350.06,
+          349.5,
+          350.02,
+          350.76
          ],
          "ours": [
           50.0,
-          72.12,
-          88.68,
-          103.08,
-          113.02,
-          122.4,
-          129.52
+          49.8,
+          49.46,
+          49.5,
+          50.48,
+          50.38,
+          49.74
          ],
          "them": [
           100.0,
-          100.32,
-          100.88,
-          101.24,
-          103.04,
-          103.5,
-          104.68
+          100.38,
+          100.8,
+          100.44,
+          100.02,
+          99.6,
+          99.5
          ]
         },
         "id": "b",
@@ -1895,59 +1715,59 @@
       ],
       "changes": [],
       "customer_share": {
-       "mean": 0.5432,
+       "mean": 0.3304,
        "offer": "ours",
        "range": [
-        0.4994,
-        0.5947
+        0.2778,
+        0.3813
        ]
       },
       "customer_shares": [
        {
-        "mean": 0.5432,
+        "mean": 0.3304,
         "name": "Ours",
         "offer": "ours",
         "range": [
-         0.4994,
-         0.5947
+         0.2778,
+         0.3813
         ]
        },
        {
-        "mean": 0.4568,
+        "mean": 0.6696,
         "name": "Them",
         "offer": "them",
         "range": [
-         0.4053,
-         0.5006
+         0.6187,
+         0.7222
         ]
        }
       ],
       "end_shares": [
        {
-        "mean": 0.2504,
+        "mean": 0.0984,
         "name": "Ours",
         "offer": "ours",
         "range": [
-         0.216,
-         0.2905
+         0.0789,
+         0.12
         ]
        },
        {
-        "mean": 0.2101,
+        "mean": 0.199,
         "name": "Them",
         "offer": "them",
         "range": [
-         0.1838,
-         0.239
+         0.178,
+         0.2181
         ]
        },
        {
-        "mean": 0.5394,
+        "mean": 0.7026,
         "name": "none of these",
         "offer": "none",
         "range": [
-         0.5028,
-         0.5793
+         0.6839,
+         0.7216
         ]
        }
       ],
@@ -1960,75 +1780,34 @@
         "steps": []
        },
        {
-        "end": "ours",
+        "end": "them",
         "segment": "a",
         "start": "them",
-        "steps": [
-         {
-          "from": "them",
-          "period": 5,
-          "to": "ours",
-          "why": "A lower price pulls some people over, but habit keeps most where they are."
-         }
-        ]
-       },
-       {
-        "end": "ours",
-        "segment": "b",
-        "start": "none",
-        "steps": [
-         {
-          "from": "none",
-          "period": 6,
-          "to": "ours",
-          "why": "Most stay with what they know unless the price gap is large."
-         }
-        ]
+        "steps": []
        },
        {
         "end": "none",
-        "segment": "a",
-        "start": "them",
-        "steps": [
-         {
-          "from": "them",
-          "period": 2,
-          "to": "ours",
-          "why": "A lower price pulls some people over, but habit keeps most where they are."
-         },
-         {
-          "from": "ours",
-          "period": 4,
-          "to": "none",
-          "why": "Most stay with what they know unless the price gap is large."
-         }
-        ]
-       },
-       {
-        "end": "ours",
         "segment": "b",
         "start": "none",
-        "steps": [
-         {
-          "from": "none",
-          "period": 2,
-          "to": "ours",
-          "why": "Most stay with what they know unless the price gap is large."
-         }
-        ]
+        "steps": []
        },
        {
-        "end": "ours",
+        "end": "them",
+        "segment": "a",
+        "start": "them",
+        "steps": []
+       },
+       {
+        "end": "none",
+        "segment": "b",
+        "start": "none",
+        "steps": []
+       },
+       {
+        "end": "them",
         "segment": "b",
         "start": "them",
-        "steps": [
-         {
-          "from": "them",
-          "period": 5,
-          "to": "ours",
-          "why": "Most stay with what they know unless the price gap is large."
-         }
-        ]
+        "steps": []
        },
        {
         "end": "none",
@@ -2043,17 +1822,10 @@
         "steps": []
        },
        {
-        "end": "them",
+        "end": "none",
         "segment": "a",
         "start": "none",
-        "steps": [
-         {
-          "from": "none",
-          "period": 2,
-          "to": "them",
-          "why": "People who use none rarely start without a clear reason to."
-         }
-        ]
+        "steps": []
        },
        {
         "end": "none",
@@ -2081,66 +1853,17 @@
         "steps": []
        },
        {
-        "end": "ours",
+        "end": "them",
         "segment": "b",
         "start": "ours",
-        "steps": []
-       },
-       {
-        "end": "ours",
-        "segment": "a",
-        "start": "none",
         "steps": [
          {
-          "from": "none",
-          "period": 2,
-          "to": "ours",
-          "why": "People who use none rarely start without a clear reason to."
-         }
-        ]
-       },
-       {
-        "end": "them",
-        "segment": "a",
-        "start": "none",
-        "steps": [
-         {
-          "from": "none",
+          "from": "ours",
           "period": 2,
           "to": "them",
-          "why": "People who use none rarely start without a clear reason to."
+          "why": "A lower price pulls some people over, but habit keeps most where they are."
          }
         ]
-       },
-       {
-        "end": "none",
-        "segment": "b",
-        "start": "none",
-        "steps": []
-       },
-       {
-        "end": "none",
-        "segment": "a",
-        "start": "none",
-        "steps": []
-       },
-       {
-        "end": "none",
-        "segment": "b",
-        "start": "none",
-        "steps": []
-       },
-       {
-        "end": "them",
-        "segment": "b",
-        "start": "them",
-        "steps": []
-       },
-       {
-        "end": "them",
-        "segment": "a",
-        "start": "them",
-        "steps": []
        },
        {
         "end": "ours",
@@ -2149,21 +1872,63 @@
         "steps": [
          {
           "from": "none",
-          "period": 5,
+          "period": 2,
           "to": "ours",
           "why": "People who use none rarely start without a clear reason to."
          }
         ]
+       },
+       {
+        "end": "none",
+        "segment": "a",
+        "start": "none",
+        "steps": []
+       },
+       {
+        "end": "none",
+        "segment": "b",
+        "start": "none",
+        "steps": []
+       },
+       {
+        "end": "none",
+        "segment": "a",
+        "start": "none",
+        "steps": []
+       },
+       {
+        "end": "none",
+        "segment": "b",
+        "start": "none",
+        "steps": []
+       },
+       {
+        "end": "them",
+        "segment": "b",
+        "start": "them",
+        "steps": []
+       },
+       {
+        "end": "them",
+        "segment": "a",
+        "start": "them",
+        "steps": []
+       },
+       {
+        "end": "none",
+        "segment": "a",
+        "start": "none",
+        "steps": []
        }
       ],
       "name": "As today",
       "objective": {
-       "p_best": 0.6,
+       "p_best": 0.44,
        "range": [
-        216.0,
-        290.5
+        78.9,
+        120.0
        ],
-       "value": 250.44
+       "value": 98.38
       },
       "regimes": [
        "r0"
@@ -2173,30 +1938,30 @@
         "customers": {
          "mean": [
           100.0,
-          140.14,
-          171.92,
-          197.62,
-          217.72,
-          234.56,
-          250.44
+          98.72,
+          98.18,
+          97.82,
+          98.5,
+          98.9,
+          98.38
          ],
          "p10": [
           100.0,
-          128.0,
-          152.0,
-          175.8,
-          187.0,
-          204.0,
-          216.0
+          91.9,
+          84.8,
+          81.9,
+          82.0,
+          81.0,
+          78.9
          ],
          "p90": [
           100.0,
-          150.0,
-          186.0,
-          216.1,
-          239.4,
-          264.0,
-          290.5
+          107.0,
+          112.2,
+          116.3,
+          117.1,
+          120.1,
+          120.0
          ]
         },
         "name": "Ours",
@@ -2204,59 +1969,59 @@
         "revenue": {
          "mean": [
           1000.0,
-          1401.4,
-          1719.2,
-          1976.2,
-          2177.2,
-          2345.6,
-          2504.4
+          987.2,
+          981.8,
+          978.2,
+          985.0,
+          989.0,
+          983.8
          ],
          "p10": [
           1000.0,
-          1280.0,
-          1520.0,
-          1758.0,
-          1870.0,
-          2040.0,
-          2160.0
+          919.0,
+          848.0,
+          819.0,
+          820.0,
+          810.0,
+          789.0
          ],
          "p90": [
           1000.0,
-          1500.0,
-          1860.0,
-          2161.0,
-          2394.0,
-          2640.0,
-          2905.0
+          1070.0,
+          1122.0,
+          1163.0,
+          1171.0,
+          1201.0,
+          1200.0
          ]
         },
         "share": {
          "mean": [
           0.3333,
-          0.4119,
-          0.4617,
-          0.4941,
-          0.5136,
-          0.5296,
-          0.5432
+          0.3293,
+          0.3277,
+          0.3273,
+          0.329,
+          0.3307,
+          0.3304
          ],
          "p10": [
           0.3333,
-          0.3914,
-          0.4277,
-          0.4567,
-          0.4671,
-          0.4773,
-          0.4994
+          0.3109,
+          0.2939,
+          0.2838,
+          0.281,
+          0.28,
+          0.2778
          ],
          "p90": [
           0.3333,
-          0.4349,
-          0.4986,
-          0.531,
-          0.5514,
-          0.5741,
-          0.5947
+          0.35,
+          0.3723,
+          0.3763,
+          0.3793,
+          0.3756,
+          0.3813
          ]
         }
        },
@@ -2264,30 +2029,30 @@
         "customers": {
          "mean": [
           200.0,
-          199.84,
-          200.02,
-          201.72,
-          205.6,
-          207.68,
-          210.12
+          200.86,
+          200.84,
+          200.24,
+          200.28,
+          199.32,
+          199.02
          ],
          "p10": [
           200.0,
           194.0,
-          189.0,
+          190.9,
+          188.0,
           185.9,
-          186.9,
-          186.9,
-          183.8
+          185.4,
+          178.0
          ],
          "p90": [
           200.0,
-          208.0,
-          211.0,
-          215.3,
-          225.1,
-          233.0,
-          239.0
+          207.1,
+          209.1,
+          213.1,
+          215.0,
+          217.1,
+          218.1
          ]
         },
         "name": "Them",
@@ -2295,30 +2060,30 @@
         "share": {
          "mean": [
           0.6667,
-          0.5881,
-          0.5383,
-          0.5059,
-          0.4864,
-          0.4704,
-          0.4568
+          0.6707,
+          0.6723,
+          0.6727,
+          0.671,
+          0.6693,
+          0.6696
          ],
          "p10": [
           0.6667,
-          0.5651,
-          0.5014,
-          0.469,
-          0.4486,
-          0.4259,
-          0.4053
+          0.65,
+          0.6277,
+          0.6237,
+          0.6207,
+          0.6244,
+          0.6187
          ],
          "p90": [
           0.6667,
-          0.6086,
-          0.5723,
-          0.5433,
-          0.5329,
-          0.5227,
-          0.5006
+          0.6891,
+          0.7061,
+          0.7162,
+          0.719,
+          0.72,
+          0.7222
          ]
         }
        },
@@ -2326,30 +2091,30 @@
         "customers": {
          "mean": [
           700.0,
-          660.02,
-          628.06,
-          600.66,
-          576.68,
-          557.76,
-          539.44
+          700.42,
+          700.98,
+          701.94,
+          701.22,
+          701.78,
+          702.6
          ],
          "p10": [
           700.0,
-          650.9,
-          612.8,
-          579.8,
-          549.4,
-          526.3,
-          502.8
+          694.0,
+          691.0,
+          689.9,
+          684.8,
+          682.8,
+          683.9
          ],
          "p90": [
           700.0,
-          673.1,
-          647.2,
-          628.2,
-          606.0,
-          591.2,
-          579.3
+          706.0,
+          713.1,
+          716.1,
+          717.3,
+          721.4,
+          721.6
          ]
         },
         "name": "none of these",
@@ -2357,7 +2122,7 @@
        }
       ],
       "vs": {
-       "cheaper": 0.6
+       "cheaper": 0.44
       }
      },
      {
@@ -2366,30 +2131,30 @@
         "customers": {
          "none": [
           350.0,
-          332.46,
-          315.46,
-          302.04,
-          289.88,
-          280.1,
-          270.16
+          350.6,
+          350.92,
+          350.8,
+          351.22,
+          351.36,
+          351.62
          ],
          "ours": [
           50.0,
-          68.02,
-          89.36,
-          104.4,
-          117.08,
-          126.26,
-          136.48
+          48.92,
+          51.06,
+          52.82,
+          53.78,
+          55.02,
+          56.08
          ],
          "them": [
           100.0,
-          99.52,
-          95.18,
-          93.56,
-          93.04,
-          93.64,
-          93.36
+          100.48,
+          98.02,
+          96.38,
+          95.0,
+          93.62,
+          92.3
          ]
         },
         "id": "a",
@@ -2399,30 +2164,30 @@
         "customers": {
          "none": [
           350.0,
-          327.56,
-          316.52,
-          307.46,
-          301.06,
-          295.42,
-          290.86
+          349.82,
+          351.98,
+          353.9,
+          354.96,
+          357.18,
+          359.2
          ],
          "ours": [
           50.0,
-          72.12,
-          85.06,
-          96.08,
-          103.1,
-          110.06,
-          115.36
+          49.8,
+          47.94,
+          46.92,
+          46.86,
+          45.84,
+          44.76
          ],
          "them": [
           100.0,
-          100.32,
-          98.42,
-          96.46,
-          95.84,
-          94.52,
-          93.78
+          100.38,
+          100.08,
+          99.18,
+          98.18,
+          96.98,
+          96.04
          ]
         },
         "id": "b",
@@ -2444,62 +2209,94 @@
        }
       ],
       "customer_share": {
-       "mean": 0.5729,
+       "mean": 0.3473,
        "offer": "ours",
        "range": [
-        0.5248,
-        0.6176
+        0.2939,
+        0.4096
        ]
       },
       "customer_shares": [
        {
-        "mean": 0.5729,
+        "mean": 0.3473,
         "name": "Ours",
         "offer": "ours",
         "range": [
-         0.5248,
-         0.6176
+         0.2939,
+         0.4096
         ]
        },
        {
-        "mean": 0.4271,
+        "mean": 0.6527,
         "name": "Them",
         "offer": "them",
         "range": [
-         0.3824,
-         0.4752
+         0.5904,
+         0.7061
         ]
        }
       ],
       "end_shares": [
        {
-        "mean": 0.2518,
+        "mean": 0.1008,
         "name": "Ours",
         "offer": "ours",
         "range": [
-         0.2202,
-         0.2853
+         0.079,
+         0.1251
         ]
        },
        {
-        "mean": 0.1871,
+        "mean": 0.1883,
         "name": "Them",
         "offer": "them",
         "range": [
-         0.1649,
-         0.2099
+         0.1698,
+         0.2052
         ]
        },
        {
-        "mean": 0.561,
+        "mean": 0.7108,
         "name": "none of these",
         "offer": "none",
         "range": [
-         0.5259,
-         0.6062
+         0.6849,
+         0.7361
         ]
        }
       ],
+      "gap": {
+       "share": {
+        "mean": [
+         0.0,
+         0.0,
+         0.0049,
+         0.0095,
+         0.0126,
+         0.014,
+         0.017
+        ],
+        "p10": [
+         0.0,
+         0.0,
+         -0.0138,
+         -0.0222,
+         -0.0299,
+         -0.0392,
+         -0.0444
+        ],
+        "p90": [
+         0.0,
+         0.0,
+         0.0229,
+         0.0451,
+         0.0595,
+         0.0622,
+         0.0738
+        ]
+       },
+       "vs": "as-today"
+      },
       "id": "cheaper",
       "journeys": [
        {
@@ -2509,30 +2306,16 @@
         "steps": []
        },
        {
-        "end": "ours",
+        "end": "them",
         "segment": "a",
         "start": "them",
-        "steps": [
-         {
-          "from": "them",
-          "period": 5,
-          "to": "ours",
-          "why": "A lower price pulls some people over, but habit keeps most where they are."
-         }
-        ]
+        "steps": []
        },
        {
-        "end": "ours",
+        "end": "none",
         "segment": "b",
         "start": "none",
-        "steps": [
-         {
-          "from": "none",
-          "period": 6,
-          "to": "ours",
-          "why": "Most stay with what they know unless the price gap is large."
-         }
-        ]
+        "steps": []
        },
        {
         "end": "none",
@@ -2554,30 +2337,16 @@
         ]
        },
        {
-        "end": "them",
+        "end": "none",
         "segment": "b",
         "start": "none",
-        "steps": [
-         {
-          "from": "none",
-          "period": 2,
-          "to": "them",
-          "why": "Most stay with what they know unless the price gap is large."
-         }
-        ]
+        "steps": []
        },
        {
-        "end": "ours",
+        "end": "them",
         "segment": "b",
         "start": "them",
-        "steps": [
-         {
-          "from": "them",
-          "period": 5,
-          "to": "ours",
-          "why": "Most stay with what they know unless the price gap is large."
-         }
-        ]
+        "steps": []
        },
        {
         "end": "none",
@@ -2592,17 +2361,10 @@
         "steps": []
        },
        {
-        "end": "ours",
+        "end": "none",
         "segment": "a",
         "start": "none",
-        "steps": [
-         {
-          "from": "none",
-          "period": 2,
-          "to": "ours",
-          "why": "People who use none rarely start without a clear reason to."
-         }
-        ]
+        "steps": []
        },
        {
         "end": "none",
@@ -2630,66 +2392,17 @@
         "steps": []
        },
        {
-        "end": "ours",
+        "end": "them",
         "segment": "b",
         "start": "ours",
-        "steps": []
-       },
-       {
-        "end": "ours",
-        "segment": "a",
-        "start": "none",
         "steps": [
          {
-          "from": "none",
-          "period": 2,
-          "to": "ours",
-          "why": "People who use none rarely start without a clear reason to."
-         }
-        ]
-       },
-       {
-        "end": "them",
-        "segment": "a",
-        "start": "none",
-        "steps": [
-         {
-          "from": "none",
+          "from": "ours",
           "period": 2,
           "to": "them",
-          "why": "People who use none rarely start without a clear reason to."
+          "why": "A lower price pulls some people over, but habit keeps most where they are."
          }
         ]
-       },
-       {
-        "end": "none",
-        "segment": "b",
-        "start": "none",
-        "steps": []
-       },
-       {
-        "end": "none",
-        "segment": "a",
-        "start": "none",
-        "steps": []
-       },
-       {
-        "end": "none",
-        "segment": "b",
-        "start": "none",
-        "steps": []
-       },
-       {
-        "end": "them",
-        "segment": "b",
-        "start": "them",
-        "steps": []
-       },
-       {
-        "end": "them",
-        "segment": "a",
-        "start": "them",
-        "steps": []
        },
        {
         "end": "ours",
@@ -2698,21 +2411,63 @@
         "steps": [
          {
           "from": "none",
-          "period": 5,
+          "period": 2,
           "to": "ours",
           "why": "People who use none rarely start without a clear reason to."
          }
         ]
+       },
+       {
+        "end": "none",
+        "segment": "a",
+        "start": "none",
+        "steps": []
+       },
+       {
+        "end": "none",
+        "segment": "b",
+        "start": "none",
+        "steps": []
+       },
+       {
+        "end": "none",
+        "segment": "a",
+        "start": "none",
+        "steps": []
+       },
+       {
+        "end": "none",
+        "segment": "b",
+        "start": "none",
+        "steps": []
+       },
+       {
+        "end": "them",
+        "segment": "b",
+        "start": "them",
+        "steps": []
+       },
+       {
+        "end": "them",
+        "segment": "a",
+        "start": "them",
+        "steps": []
+       },
+       {
+        "end": "none",
+        "segment": "a",
+        "start": "none",
+        "steps": []
        }
       ],
       "name": "Cheaper",
       "objective": {
-       "p_best": 0.4,
+       "p_best": 0.56,
        "range": [
-        220.2,
-        285.3
+        79.0,
+        125.1
        ],
-       "value": 251.84
+       "value": 100.84
       },
       "regimes": [
        "r0",
@@ -2723,30 +2478,30 @@
         "customers": {
          "mean": [
           100.0,
-          140.14,
-          174.42,
-          200.48,
-          220.18,
-          236.32,
-          251.84
+          98.72,
+          99.0,
+          99.74,
+          100.64,
+          100.86,
+          100.84
          ],
          "p10": [
           100.0,
-          128.0,
-          157.8,
-          176.9,
-          194.7,
-          203.7,
-          220.2
+          91.9,
+          87.9,
+          85.6,
+          84.0,
+          82.9,
+          79.0
          ],
          "p90": [
           100.0,
-          150.0,
-          189.3,
-          221.1,
-          246.2,
-          266.0,
-          285.3
+          107.0,
+          112.0,
+          116.4,
+          118.0,
+          124.2,
+          125.1
          ]
         },
         "name": "Ours",
@@ -2754,59 +2509,59 @@
         "revenue": {
          "mean": [
           1000.0,
-          1401.4,
-          1395.36,
-          1603.84,
-          1761.44,
-          1890.56,
-          2014.72
+          987.2,
+          792.0,
+          797.92,
+          805.12,
+          806.88,
+          806.72
          ],
          "p10": [
           1000.0,
-          1280.0,
-          1262.4,
-          1415.2,
-          1557.6,
-          1629.6,
-          1761.6
+          919.0,
+          703.2,
+          684.8,
+          672.0,
+          663.2,
+          632.0
          ],
          "p90": [
           1000.0,
-          1500.0,
-          1514.4,
-          1768.8,
-          1969.6,
-          2128.0,
-          2282.4
+          1070.0,
+          896.0,
+          931.2,
+          944.0,
+          993.6,
+          1000.8
          ]
         },
         "share": {
          "mean": [
           0.3333,
-          0.4119,
-          0.4735,
-          0.5127,
-          0.5375,
-          0.5562,
-          0.5729
+          0.3293,
+          0.3327,
+          0.3368,
+          0.3415,
+          0.3447,
+          0.3473
          ],
          "p10": [
           0.3333,
-          0.3914,
-          0.4441,
-          0.4769,
-          0.4981,
-          0.5154,
-          0.5248
+          0.3109,
+          0.2969,
+          0.2916,
+          0.2918,
+          0.3021,
+          0.2939
          ],
          "p90": [
           0.3333,
-          0.4349,
-          0.5029,
-          0.5444,
-          0.5742,
-          0.5954,
-          0.6176
+          0.35,
+          0.3695,
+          0.3821,
+          0.3885,
+          0.4074,
+          0.4096
          ]
         }
        },
@@ -2814,30 +2569,30 @@
         "customers": {
          "mean": [
           200.0,
-          199.84,
-          193.6,
-          190.02,
-          188.88,
-          188.16,
-          187.14
+          200.86,
+          198.1,
+          195.56,
+          193.18,
+          190.6,
+          188.34
          ],
          "p10": [
           200.0,
           194.0,
-          183.9,
-          176.9,
-          170.9,
-          168.5,
-          164.9
+          189.0,
+          183.0,
+          177.0,
+          172.0,
+          169.8
          ],
          "p90": [
           200.0,
-          208.0,
-          206.0,
-          202.5,
-          206.1,
-          208.1,
-          209.9
+          207.1,
+          207.1,
+          209.0,
+          209.1,
+          209.1,
+          205.2
          ]
         },
         "name": "Them",
@@ -2845,30 +2600,30 @@
         "share": {
          "mean": [
           0.6667,
-          0.5881,
-          0.5265,
-          0.4873,
-          0.4625,
-          0.4438,
-          0.4271
+          0.6707,
+          0.6673,
+          0.6632,
+          0.6585,
+          0.6553,
+          0.6527
          ],
          "p10": [
           0.6667,
-          0.5651,
-          0.4971,
-          0.4556,
-          0.4258,
-          0.4046,
-          0.3824
+          0.65,
+          0.6305,
+          0.6179,
+          0.6115,
+          0.5926,
+          0.5904
          ],
          "p90": [
           0.6667,
-          0.6086,
-          0.5559,
-          0.5231,
-          0.5019,
-          0.4846,
-          0.4752
+          0.6891,
+          0.7031,
+          0.7084,
+          0.7082,
+          0.6979,
+          0.7061
          ]
         }
        },
@@ -2876,30 +2631,30 @@
         "customers": {
          "mean": [
           700.0,
-          660.02,
-          631.98,
-          609.5,
-          590.94,
-          575.52,
-          561.02
+          700.42,
+          702.9,
+          704.7,
+          706.18,
+          708.54,
+          710.82
          ],
          "p10": [
           700.0,
-          650.9,
-          614.8,
-          587.8,
-          561.9,
-          548.5,
-          525.9
+          694.0,
+          693.9,
+          692.0,
+          689.9,
+          688.9,
+          684.9
          ],
          "p90": [
           700.0,
-          673.1,
-          652.1,
-          639.1,
-          622.6,
-          609.4,
-          606.2
+          706.0,
+          715.2,
+          720.4,
+          725.3,
+          735.0,
+          736.1
          ]
         },
         "name": "none of these",
@@ -2907,7 +2662,7 @@
        }
       ],
       "vs": {
-       "as-today": 0.4
+       "as-today": 0.56
       }
      }
     ],
@@ -2921,7 +2676,7 @@
      "them",
      "none"
     ],
-    "summary": "Under \"Cheaper\", Ours ends with 57% of customers against 54% under \"As today\" (the model's estimate), a difference within the run's sampling noise.",
+    "summary": "Under \"Cheaper\", Ours ends with 35% of customers against 33% under \"As today\" (the model's estimate), a difference within the run's sampling noise.",
     "type": "market"
    }
   },
@@ -2940,9 +2695,7 @@
      },
      "prompt_tokens": 89,
      "reply": "{\"1\": 36, \"2\": 64}",
-     "status": "done",
-     "system": "(the system prompt)",
-     "user": "(the prompt for shares/q1/all/r0)"
+     "status": "done"
     },
     {
      "completion_tokens": 4,
@@ -2957,9 +2710,7 @@
      },
      "prompt_tokens": 89,
      "reply": "{\"1\": 62, \"2\": 38}",
-     "status": "done",
-     "system": "(the system prompt)",
-     "user": "(the prompt for shares/q1/all/r1)"
+     "status": "done"
     },
     {
      "completion_tokens": 4,
@@ -2974,9 +2725,7 @@
      },
      "prompt_tokens": 148,
      "reply": "{\"1\": 87, \"2\": 13}",
-     "status": "done",
-     "system": "(the system prompt)",
-     "user": "(the prompt for shares/q1/seg/deal-hunters/r0)"
+     "status": "done"
     },
     {
      "completion_tokens": 4,
@@ -2991,9 +2740,7 @@
      },
      "prompt_tokens": 148,
      "reply": "{\"1\": 11, \"2\": 89}",
-     "status": "done",
-     "system": "(the system prompt)",
-     "user": "(the prompt for shares/q1/seg/deal-hunters/r1)"
+     "status": "done"
     },
     {
      "completion_tokens": 4,
@@ -3008,9 +2755,7 @@
      },
      "prompt_tokens": 146,
      "reply": "{\"1\": 37, \"2\": 63}",
-     "status": "done",
-     "system": "(the system prompt)",
-     "user": "(the prompt for shares/q1/seg/convenience-buyers/r0)"
+     "status": "done"
     },
     {
      "completion_tokens": 4,
@@ -3025,9 +2770,7 @@
      },
      "prompt_tokens": 146,
      "reply": "{\"1\": 60, \"2\": 40}",
-     "status": "done",
-     "system": "(the system prompt)",
-     "user": "(the prompt for shares/q1/seg/convenience-buyers/r1)"
+     "status": "done"
     },
     {
      "completion_tokens": 4,
@@ -3042,9 +2785,7 @@
      },
      "prompt_tokens": 151,
      "reply": "{\"1\": 9, \"2\": 91}",
-     "status": "done",
-     "system": "(the system prompt)",
-     "user": "(the prompt for shares/q1/seg/careful-researchers/r0)"
+     "status": "done"
     },
     {
      "completion_tokens": 4,
@@ -3059,9 +2800,7 @@
      },
      "prompt_tokens": 151,
      "reply": "{\"1\": 89, \"2\": 11}",
-     "status": "done",
-     "system": "(the system prompt)",
-     "user": "(the prompt for shares/q1/seg/careful-researchers/r1)"
+     "status": "done"
     },
     {
      "completion_tokens": 4,
@@ -3076,9 +2815,7 @@
      },
      "prompt_tokens": 152,
      "reply": "{\"1\": 93, \"2\": 7}",
-     "status": "done",
-     "system": "(the system prompt)",
-     "user": "(the prompt for shares/q1/seg/occasional-buyers/r0)"
+     "status": "done"
     },
     {
      "completion_tokens": 4,
@@ -3093,9 +2830,7 @@
      },
      "prompt_tokens": 152,
      "reply": "{\"1\": 4, \"2\": 96}",
-     "status": "done",
-     "system": "(the system prompt)",
-     "user": "(the prompt for shares/q1/seg/occasional-buyers/r1)"
+     "status": "done"
     },
     {
      "completion_tokens": 29,
@@ -3114,9 +2849,7 @@
      },
      "prompt_tokens": 731,
      "reply": "{\"who\": \"Vera, 23, student\", \"answers\": {\"q1\": {\"answer\": \"yes\", \"why\": \"It depends on details I haven't seen yet.\"}}}",
-     "status": "done",
-     "system": "(the system prompt)",
-     "user": "(the prompt for voice/deal-hunters/0)"
+     "status": "done"
     },
     {
      "completion_tokens": 31,
@@ -3135,9 +2868,7 @@
      },
      "prompt_tokens": 727,
      "reply": "{\"who\": \"Walt, 61, retired teacher\", \"answers\": {\"q1\": {\"answer\": \"no\", \"why\": \"It fits what I care about most right now.\"}}}",
-     "status": "done",
-     "system": "(the system prompt)",
-     "user": "(the prompt for voice/deal-hunters/1)"
+     "status": "done"
     },
     {
      "completion_tokens": 31,
@@ -3156,9 +2887,7 @@
      },
      "prompt_tokens": 729,
      "reply": "{\"who\": \"Omar, 34, operations lead\", \"answers\": {\"q1\": {\"answer\": \"no\", \"why\": \"It fits what I care about most right now.\"}}}",
-     "status": "done",
-     "system": "(the system prompt)",
-     "user": "(the prompt for voice/convenience-buyers/0)"
+     "status": "done"
     },
     {
      "completion_tokens": 30,
@@ -3177,9 +2906,7 @@
      },
      "prompt_tokens": 725,
      "reply": "{\"who\": \"Fatima, 41, shop owner\", \"answers\": {\"q1\": {\"answer\": \"yes\", \"why\": \"It depends on details I haven't seen yet.\"}}}",
-     "status": "done",
-     "system": "(the system prompt)",
-     "user": "(the prompt for voice/convenience-buyers/1)"
+     "status": "done"
     },
     {
      "completion_tokens": 31,
@@ -3198,9 +2925,7 @@
      },
      "prompt_tokens": 734,
      "reply": "{\"who\": \"Maya, 41, shop owner\", \"answers\": {\"q1\": {\"answer\": \"no\", \"why\": \"That's roughly how I'd react, given my budget.\"}}}",
-     "status": "done",
-     "system": "(the system prompt)",
-     "user": "(the prompt for voice/careful-researchers/0)"
+     "status": "done"
     },
     {
      "completion_tokens": 31,
@@ -3219,9 +2944,7 @@
      },
      "prompt_tokens": 730,
      "reply": "{\"who\": \"Joe, 38, accountant\", \"answers\": {\"q1\": {\"answer\": \"no\", \"why\": \"I like the idea, but I'm careful with new things.\"}}}",
-     "status": "done",
-     "system": "(the system prompt)",
-     "user": "(the prompt for voice/careful-researchers/1)"
+     "status": "done"
     },
     {
      "completion_tokens": 31,
@@ -3240,9 +2963,7 @@
      },
      "prompt_tokens": 735,
      "reply": "{\"who\": \"Rosa, 38, accountant\", \"answers\": {\"q1\": {\"answer\": \"yes\", \"why\": \"That's roughly how I'd react, given my budget.\"}}}",
-     "status": "done",
-     "system": "(the system prompt)",
-     "user": "(the prompt for voice/occasional-buyers/0)"
+     "status": "done"
     },
     {
      "completion_tokens": 31,
@@ -3261,9 +2982,7 @@
      },
      "prompt_tokens": 731,
      "reply": "{\"who\": \"Tom, 38, accountant\", \"answers\": {\"q1\": {\"answer\": \"yes\", \"why\": \"That's roughly how I'd react, given my budget.\"}}}",
-     "status": "done",
-     "system": "(the system prompt)",
-     "user": "(the prompt for voice/occasional-buyers/1)"
+     "status": "done"
     }
    ],
    "default_level": "quick",
@@ -3280,21 +2999,14 @@
       "questions": [
        "q1"
       ],
-      "text": "The overall level is the model's estimate. On real survey data, the overall share was 8 to 18 points off on every model level we tested, while differences between groups came out closer. Add an anchor, a real number you already know, to pin the level."
+      "text": "The overall level is the model's estimate. Add an anchor, a real number you already know, to pin the level."
      },
      {
       "code": "differences_unverified",
       "questions": [
        "q1"
       ],
-      "text": "Segment differences are flagged, not verified. Where real groups do not differ, described segments can still show differences two to three times the real spread. They become checkable once this population has a track record."
-     },
-     {
-      "code": "price_question",
-      "questions": [
-       "q1"
-      ],
-      "text": "This asks about buying at a price. On such questions real groups barely differ while simulated segments do, so the segment differences here are probably invented: read the overall answer, anchored if you can, for every segment."
+      "text": "Segment differences are flagged, not verified. They become checkable once this population has a track record."
      },
      {
       "code": "panel_count",
@@ -3325,10 +3037,10 @@
       ]
      ],
      "flags": [
-      "within_noise",
-      "within_noise",
-      "within_noise",
-      "within_noise"
+      "differs",
+      "differs",
+      "differs",
+      "differs"
      ],
      "weights": [
       0.3,
@@ -3400,7 +3112,6 @@
        "n": 8
       },
       "repeats": 2,
-      "segment_differences": "unreliable",
       "segments": [
        {
         "difference": [
@@ -3598,7 +3309,7 @@
       ]
      }
     ],
-    "summary": "Overall, 59% would choose \"Yes\" (the model's estimate); on price questions segment differences are probably invented.",
+    "summary": "Careful researchers say \"Yes\" less often (−49 points) and Occasional buyers more often (+36 points), and 2 other segments differ.",
     "type": "survey"
    }
   },
@@ -3633,7 +3344,7 @@
      ]
     },
     "population": {
-     "description": "People in the audience the brief describes",
+     "description": "",
      "name": "",
      "personas": [
       {
@@ -3649,6 +3360,7 @@
        "description": "Situation: Lives with his wife in a small town; comfortable but careful.\nHabits: Same supermarket for twenty years; cooks most nights.\nGoals: Keep things simple and healthy.\nPains: Websites that make him create an account.\nBeliefs: Distrusts anything sold as a subscription.\nVoice: Measured, polite, asks a lot of questions.",
        "id": "families-1",
        "name": "Ben, 61, plumber",
+       "origin": "generated",
        "segment": "families",
        "weight": 1.0
       },
@@ -3665,6 +3377,7 @@
        "description": "Situation: Two young children; household runs on a shared calendar.\nHabits: Compares prices in spreadsheets before buying anything big.\nGoals: Less mental load at home.\nPains: Hidden fees and fiddly cancellations.\nBeliefs: Numbers first, feelings second.\nVoice: Precise, a bit sceptical.",
        "id": "families-2",
        "name": "Lena, 38, librarian",
+       "origin": "generated",
        "segment": "families",
        "weight": 1.0
       },
@@ -3681,6 +3394,7 @@
        "description": "Situation: Runs a small florist; single parent of one.\nHabits: Juggles everything on her phone between customers.\nGoals: Find an hour for herself each week.\nPains: Admin that eats into her weekends.\nBeliefs: Value means it pays for itself quickly.\nVoice: Direct and fast.",
        "id": "students-1",
        "name": "Priya, 41, pharmacist",
+       "origin": "generated",
        "segment": "students",
        "weight": 1.0
       },
@@ -3697,6 +3411,7 @@
        "description": "Situation: Self-employed, busy in winter, quiet in summer.\nHabits: Asks mates on the group chat before buying.\nGoals: Steady work and more time with his kids.\nPains: Chasing late payments.\nBeliefs: Trusts people he has met in person.\nVoice: Blunt, friendly.",
        "id": "students-2",
        "name": "Nadia, 47, web designer",
+       "origin": "generated",
        "segment": "students",
        "weight": 1.0
       },
@@ -3713,6 +3428,7 @@
        "description": "Situation: Two young children; household runs on a shared calendar.\nHabits: Compares prices in spreadsheets before buying anything big.\nGoals: Less mental load at home.\nPains: Hidden fees and fiddly cancellations.\nBeliefs: Numbers first, feelings second.\nVoice: Precise, a bit sceptical.",
        "id": "retirees-1",
        "name": "Daniel, 38, delivery driver",
+       "origin": "generated",
        "segment": "retirees",
        "weight": 1.0
       },
@@ -3729,6 +3445,7 @@
        "description": "Situation: Runs a small florist; single parent of one.\nHabits: Juggles everything on her phone between customers.\nGoals: Find an hour for herself each week.\nPains: Admin that eats into her weekends.\nBeliefs: Value means it pays for itself quickly.\nVoice: Direct and fast.",
        "id": "retirees-2",
        "name": "Grace, 41, gardener",
+       "origin": "generated",
        "segment": "retirees",
        "weight": 1.0
       }
@@ -5486,7 +5203,7 @@
        "q1",
        "q2"
       ],
-      "text": "The overall level is the model's estimate. On real survey data, the overall share was 8 to 18 points off on every model level we tested, while differences between groups came out closer. Add an anchor, a real number you already know, to pin the level."
+      "text": "The overall level is the model's estimate. Add an anchor, a real number you already know, to pin the level."
      },
      {
       "code": "differences_unverified",
@@ -5494,7 +5211,7 @@
        "q1",
        "q2"
       ],
-      "text": "Segment differences are flagged, not verified. Where real groups do not differ, described segments can still show differences two to three times the real spread. They become checkable once this population has a track record."
+      "text": "Segment differences are flagged, not verified. They become checkable once this population has a track record."
      },
      {
       "code": "panel_count",
@@ -6571,7 +6288,7 @@
      },
      {
       "code": "differences_unverified",
-      "text": "Preferences by segment are the model's estimate and are not verified. Where real groups do not differ, described segments can still show differences two to three times the real spread; they become checkable once this population has a track record."
+      "text": "Preferences by segment are the model's estimate and are not verified; they become checkable once this population has a track record."
      }
     ],
     "checks": {

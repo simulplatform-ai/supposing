@@ -20,13 +20,13 @@ One short paragraph from what decided those outcomes: what mattered most, what l
 ## 2. Estimate, then rank with the judge you will really use
 
 ```sh
-uvx supposing==0.8.0 rank <folder> --rubric rubric.md --judge <judge> --dry-run
+uvx supposing==0.9.0 rank <folder> --rubric rubric.md --judge <judge> --dry-run
 ```
 
 Show the user the calls and cost and wait for their agreement. Then:
 
 ```sh
-uvx supposing==0.8.0 rank <folder> --rubric rubric.md --judge <judge> --with-comparisons --json > ranking.json
+uvx supposing==0.9.0 rank <folder> --rubric rubric.md --judge <judge> --with-comparisons --json > ranking.json
 ```
 
 `--judge mock` makes up its verdicts: use it only to try the steps, never to judge a judge. `claude_cli` uses the user's Claude subscription; `quick` (the default) and the other levels need an OpenRouter key.
@@ -34,7 +34,7 @@ uvx supposing==0.8.0 rank <folder> --rubric rubric.md --judge <judge> --with-com
 ## 3. Back-test it, against chance and a simple rule
 
 ```sh
-uv run --no-project --with "supposing==0.8.0" python ${CLAUDE_SKILL_DIR}/backtest.py ranking.json outcomes.csv
+uv run --no-project --with "supposing==0.9.0" python ${CLAUDE_SKILL_DIR}/backtest.py ranking.json outcomes.csv
 ```
 
 AUC is the chance that a document with the better outcome is ranked above one with the worse. 0.5 is a coin toss.

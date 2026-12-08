@@ -99,7 +99,7 @@ class Dataset(_Model):
 @dataclass
 class Cost:
     """Money for a run in US dollars, as the API names it everywhere: about ``expected``, at most ``max``."""
-    expected: float | None  # about what it costs; None when not known (an estimate on your own key)
+    expected: float | None  # about what it costs; None when not known
     max: float | None  # the most it can cost: on credit, what starting holds; None when the price is unknown
     min: float | None  # about what it costs if it stops at the earliest point it can
     per_call: float | None  # about what one comparison costs
@@ -112,7 +112,7 @@ class Cost:
 
 @dataclass
 class Prices:
-    usd_per_mtok_input: float  # our price on credit, the list price on your own key
+    usd_per_mtok_input: float  # our price on credit
     usd_per_mtok_output: float
     fixed: bool  # on credit: the run is charged at these prices whatever happens to them meanwhile
 
@@ -143,7 +143,7 @@ class Estimate(_Model):
     calls_min: int  # calls.min: if the run stops at the earliest point it can
     cost_usd: Cost
     seconds: float | None
-    billed: bool = False  # paid from the workspace's credit (our model key); own-key, mock and claude_cli are not
+    billed: bool = False  # paid from the workspace's credit (our model key); mock and claude_cli are not
     held_usd: float | None = None  # billed runs: what starting holds from the credit (cost_usd.max)
     balance_usd: float | None = None  # billed runs: the credit now
     balance_after_usd: float | None = None  # billed runs: the credit once this run holds held_usd
@@ -209,7 +209,7 @@ class ImportPreview(_Model):
 
 @dataclass
 class Billing(_Model):
-    """The workspace's prepaid credit. Runs on our model key are paid from it; runs on your own key are not."""
+    """The workspace's prepaid credit. Runs on our model key are paid from it."""
     enabled: bool  # False when the server has no payment provider: no top-ups, no billed runs
     balance_usd: float  # available for new runs (what running runs hold is already taken out)
     held_usd: float  # held by queued and running runs, not yet spent
@@ -228,7 +228,7 @@ class Billing(_Model):
 
 @dataclass
 class Pricing(_Model):
-    """What billed runs cost on our model key: each catalogue model at our own price per million tokens read and written
+    """What billed runs cost on our model key: each level's model at our own price per million tokens read and written
     (``models`` with level, vendor, open_weights, default, example_usd), and a worked example."""
     free_grant_usd: float
     min_topup_usd: int
@@ -302,7 +302,7 @@ class Run(_Model):
     planned_calls: int
     calls: Calls
     round: int
-    cost_usd: float  # what it has cost so far: credit charged on our key, the model's cost on your own key
+    cost_usd: float  # what it has cost so far: credit charged on our key, else the model's cost
     created_at: datetime | None
     started_at: datetime | None
     finished_at: datetime | None

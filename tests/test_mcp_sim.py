@@ -56,7 +56,9 @@ async def test_the_simulation_tools_say_when_to_use_them_and_what_they_cost():
         assert t.title and t.annotations is not None and t.annotations.destructive_hint is False, name
         assert len(t.description or "") > 150, name
         assert any(w in t.description for w in ("cost", "Free", "calls", "spent", "spend")), name  # what it costs
-        spends = t.annotations.read_only_hint is False and name not in ("create_population", "cancel_simulation")
+        spends = t.annotations.read_only_hint is False and name not in ("create_population", "cancel_simulation",
+                                                                         "import_population", "add_personas",
+                                                                         "edit_persona")
         props = t.input_schema["properties"]
         assert spends == ("max_cost_usd" in props), name  # every spending tool takes a cap
         if spends:
@@ -81,7 +83,7 @@ async def test_ask_a_population_then_the_same_people_again():
         data = res.structured_content
         chat_id, msg = data["chat_id"], data["message"]
         assert msg["status"] == "done" and msg["summary"] == CHAT["summary"] and text(res).startswith(CHAT["summary"])
-        assert "Leans, each from a few people" in text(res) and "- Everyone: split" in text(res)
+        assert "Leans, each the model's own estimate" in text(res) and "- Everyone: split" in text(res)
         assert "Deal hunters:\n- " in text(res) and 'ask_population(chat_id="%s"' % chat_id in text(res)
         assert api.sim.bodies[-3] == {"population_id": "library:online-shoppers", "model": "mock", "text": Q}
         assert api.sim.bodies[-2] == {"population_id": "library:online-shoppers", "model": "mock"}  # the chat
@@ -122,6 +124,9 @@ async def test_your_own_population_then_a_survey_an_experiment_and_reactions():
         listed = await client.call_tool("list_populations", {})
         assert listed.structured_content["data"][0]["id"] == pid
         assert any(p["id"] == "library:online-shoppers" for p in listed.structured_content["data"])
+        sources = {p["id"]: p["source"] for p in listed.structured_content["data"]}  # the app's words (sp-9jln.550)
+        assert sources[pid] == "Described by you" and sources["library:online-shoppers"] == "Starter"
+        assert all("validated" not in p for p in listed.structured_content["data"])
         res = await client.call_tool("run_survey", {"population": pid, "model": MOCK, "questions": [
             {"text": "Would you try it?", "options": ["Yes", "No"]}, {"text": "What would stop you?"}]})
         assert not res.is_error, text(res)

@@ -12,7 +12,7 @@
   "icon": "./.claude-plugin/icon.png",
   "documentationUrl": "https://rank.supposing.app/docs/agents/",
   "supportUrl": "https://rank.supposing.app/support",
-  "privacyPolicyUrl": "https://rank.supposing.app/privacy",
-  "termsOfServiceUrl": "https://rank.supposing.app/terms",
+  "privacyPolicyUrl": "https://supposing.app/privacy",
+  "termsOfServiceUrl": "https://supposing.app/terms",
   "keywords": ["ranking", "llm-judge", "pairwise-comparison", "evaluation", "mcp"]
 }

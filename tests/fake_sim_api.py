@@ -133,6 +133,20 @@ class FakeSim:
         if parts == ["populations"]:
             return httpx.Response(200, json={"data": [self._summary(p) for p in reversed(list(self.populations.values()))],
                                              "next_cursor": None})
+        if parts == ["populations", "import"] and m == "POST":
+            by = body["by"][0]
+            if any(by not in r for r in body["rows"]):
+                return _invalid("invalid_population", "The table has no column %r." % by, "rows")
+            values = list(dict.fromkeys(str(r[by]) for r in body["rows"]))
+            segs = [{"id": v.lower(), "name": v, "weight": sum(1 for r in body["rows"] if str(r[by]) == v)}
+                    for v in values]
+            people = [{"id": "r%d" % (i + 1), "name": r.get("name") or "Person %d" % (i + 1), "segment": str(r[by]).lower(),
+                       "description": "", "attributes": {k: v for k, v in r.items() if k != "name"}, "origin": "own"}
+                      for i, r in enumerate(body["rows"])] if body.get("personas", True) else []
+            pid = str(uuid.uuid4())
+            self.populations[pid] = self._pop(pid, {"name": body["name"], "segments": segs, "personas": people,
+                                                    "source": {"kind": "table"}}, False)
+            return httpx.Response(201, json=self.populations[pid])
         pid = parts[1]
         found = self._find_population(pid)
         if found is None:
@@ -140,6 +154,8 @@ class FakeSim:
         if m in ("PATCH", "DELETE") and found["library"]:
             return _err(409, "population_read_only", "A starter population can't be changed or deleted.",
                         "Save a copy with POST /v1/populations.")
+        if len(parts) >= 3 and parts[2] == "personas":
+            return self._personas_route(m, found, parts[3] if len(parts) > 3 else None, body)
         if m == "DELETE":
             del self.populations[pid]
             return httpx.Response(204)
@@ -150,6 +166,28 @@ class FakeSim:
             return httpx.Response(200, json=self.populations[pid])
         return httpx.Response(200, json=found)
 
+
+    def _personas_route(self, m: str, found: dict[str, Any], persona_id: str | None, body: Any) -> httpx.Response:
+        people = list(found["personas"])
+        if m == "POST":
+            seg = (body or {}).get("segment_column")
+            new = [{"origin": "own", **p} for p in body.get("personas") or []]
+            new += [{"id": "r%d" % (len(people) + i + 1), "name": r.get("name") or "Person", "segment": str(r.get(seg, "")),
+                     "attributes": r, "origin": "own"} for i, r in enumerate(body.get("rows") or [])]
+            for i, p in enumerate(new):
+                p.setdefault("id", "p%d" % (len(people) + i + 1))
+            people += new
+        else:
+            at = next((i for i, p in enumerate(people) if p["id"] == persona_id), None)
+            if at is None:
+                return _err(404, "persona_not_found", "Persona not found.", "List the personas to find its id.")
+            if m == "DELETE":
+                del people[at]
+                found["personas"], found["n_personas"] = people, len(people)
+                return httpx.Response(204)
+            people[at] = {**people[at], **body}
+        found["personas"], found["n_personas"] = people, len(people)
+        return httpx.Response(200, json=found)
 
     # --- chats -----------------------------------------------------------------------------------------------------
     def _chat_population(self, body: dict[str, Any]) -> tuple[dict[str, Any] | None, str | None, httpx.Response | None]:
@@ -234,6 +272,7 @@ class FakeSim:
                 blockers.append({"code": "insufficient_credit", "message": "This message holds at most $%.2f of credit "
                                  "and the balance is $%.2f." % (most, self.api.balance), "hint": "Add credit."})
             return httpx.Response(200, json={"cost_usd": {"expected": round(most / 2, 6), "max": most}, "calls": calls,
+                                             "model": model, "population_name": pop.get("name") or "",
                                              "billed": billed, "balance_usd": self.api.balance if billed else None,
                                              "seconds": 5, "can_send": not blockers, "blockers": blockers})
         if parts == ["chats"] and m == "POST":

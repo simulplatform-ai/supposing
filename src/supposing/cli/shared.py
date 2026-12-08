@@ -19,17 +19,19 @@ def rubric_text(rubric: str | Rubric) -> str:
 
 
 def cli_judge(args: argparse.Namespace, local: bool) -> dict[str, Any]:
-    """``{provider, model, level}`` from --judge and --model; a usage error says which values work."""
+    """``{provider, model, level}`` from --judge and --model; a usage error says which values work. ``local`` is
+    `supposing rank`, on this machine (any OpenRouter model); otherwise the hosted API, which runs a level."""
     try:
-        return parse_judge(args.judge, args.model, local=local)
+        return parse_judge(args.judge, args.model, local=local, hosted=not local)
     except JudgeError as exc:
-        raise CliError(str(exc), code="invalid_judge", exit_code=USAGE,
-                       hint="Try --judge quick (the default), economy, balanced or thorough; `supposing models` lists the rest."
-                       ) from exc
+        hint = ("Try --judge quick (the default), economy, balanced or thorough, an OpenRouter model id (your "
+                "OPENROUTER_API_KEY), mock or claude_cli." if local else
+                "Try --judge quick (the default), economy, balanced or thorough; `supposing models` prices each.")
+        raise CliError(str(exc), code="invalid_judge", exit_code=USAGE, hint=hint) from exc
 
 
 def judge_label(judge: dict[str, Any]) -> str:
-    """quick (anthropic/claude-haiku-5.5), openai/gpt-6-luna, or claude_cli (haiku)."""
+    """quick (anthropic/claude-haiku-5.5), openai/gpt-6-luna (on this machine), or claude_cli (haiku)."""
     if judge.get("level"):
         return "%s (%s)" % (judge["level"], judge["model"])
     if judge["provider"] == "openrouter":

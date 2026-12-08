@@ -1,7 +1,8 @@
 """Plan, credit and prices: `supposing billing`, `supposing pricing`, `supposing usage`.
 
-Runs on our model key are paid from the workspace's prepaid credit. Runs on your own OpenRouter key (on the
-Subscription), the mock judge and claude_cli are never billed. Every amount comes from the API; nothing here knows a price.
+Runs on our model key are paid from the workspace's prepaid credit, at each level's price per million tokens read and
+written, on either plan: Pay as you go, or the Subscription with larger limits. The mock judge and claude_cli (local
+development) are never billed. Every amount comes from the API; nothing here knows a price.
 """
 from __future__ import annotations
 
@@ -57,15 +58,18 @@ def plan_lines(u: dict[str, Any]) -> list[str]:
     if "plan_name" not in u:
         return []
     out = ["Plan: %s" % u["plan_name"]]
+    out.append("  datasets            %s" % _of(u.get("datasets", 0), limits.get("datasets")))
+    out.append("  largest dataset     %s documents, up to %s" % (f"{u.get('largest_dataset_items', 0):,}",
+                                                                f"{limits.get('items_per_dataset', 0):,}"))
+    out.append("  rankings this month %s" % _of(u.get("runs", 0), limits.get("runs_per_month")))
     sub = u.get("subscription") or {}
     if u.get("plan") == "subscription" and sub.get("cancel_at_period_end") and sub.get("current_period_end"):
         out[0] += " (canceled; until %s)" % str(sub["current_period_end"])[:10]
     elif sub.get("grace_until") and u.get("plan") == "subscription":
         out[0] += " (payment failed; update the card by %s: supposing billing portal)" % str(sub["grace_until"])[:10]
-    out.append("  datasets            %s" % _of(u.get("datasets", 0), limits.get("datasets")))
-    out.append("  largest dataset     %s documents, up to %s" % (f"{u.get('largest_dataset_items', 0):,}",
-                                                                f"{limits.get('items_per_dataset', 0):,}"))
-    out.append("  rankings this month %s" % _of(u.get("runs", 0), limits.get("runs_per_month")))
+    elif sub.get("status") == "past_due":  # unpaid past the grace: these limits until it is paid
+        out[0] += " (the Subscription's payment failed; update the card: supposing billing portal)"
+        return out
     if u.get("plan") == "free" and u.get("upgrade_url"):
         out.append("Unlimited datasets and rankings: supposing billing subscribe, or %s" % u["upgrade_url"])
     return out
@@ -85,12 +89,11 @@ def show(args: argparse.Namespace) -> int:
         print(line)
     print("Balance %s%s" % (usd(b.balance_usd), ", %s held by running runs" % usd(b.held_usd) if b.held_usd else ""))
     if not b.enabled:
-        print("Billing is off on this server: runs on your own OpenRouter key and the mock judge still work.")
+        print("Billing is off on this server: the mock judge still works, and supposing rank runs on this machine.")
         return OK
     print("Add credit: supposing billing topup <%s>%s" % (
         "|".join(str(x) for x in b.topup_options_usd), " or %s" % b.topup_url if b.topup_url else ""))
-    print("On the Subscription, runs on your own OpenRouter key (Settings) are never billed. Free on this machine: "
-          "supposing rank with your key. Prices: supposing pricing")
+    print("Prices by level: supposing pricing. On this machine, supposing rank runs on your own OpenRouter key.")
     return OK
 
 
@@ -127,7 +130,8 @@ def subscribe(args: argparse.Namespace) -> int:
     if args.json:
         emit_json(session.to_dict())
         return OK
-    info("Open this page to start the Subscription. The plan changes as soon as the payment is confirmed.")
+    info("Open this page to start the Subscription; it shows the monthly price before you pay. The plan changes as "
+         "soon as the payment is confirmed.")
     print(session.url)
     return OK
 
@@ -140,7 +144,7 @@ def portal(args: argparse.Namespace) -> int:
     if args.json:
         emit_json({"url": url})
     else:
-        info("Sign in and choose Manage subscription for receipts, payment details and the Subscription.")
+        info("Sign in for receipts and payment details; with the Subscription, choose Manage subscription to cancel.")
         print(url)
     return OK
 
@@ -155,34 +159,39 @@ def pricing(args: argparse.Namespace) -> int:
 
 
 def _catalogue_pricing(p: Any) -> int:
-    """Our price per model per million tokens read and written, by level, with what the worked
+    """Our price per level per million tokens read and written, each level one model, with what the worked
     example costs on each."""
-    print("Billed runs pay each model's price for the text its comparisons read and write. Prices are fixed when a run")
-    print("starts, and a run never costs more than the amount held for it.")
+    print("Pick a level; each is one model. A billed run pays its level's price for the text its comparisons read and")
+    print("write. Prices are fixed when a run starts, and a run never costs more than the amount held for it.")
     print()
     ex = p.example or {}
     if p.models:
         label = "%d docs" % ex["items"] if ex else "example"
-        print(table([[m.get("level") or "", m["id"] + (" *" if m.get("default") else ""),
-                      "$%s" % _n(m["usd_per_mtok_input"]), "$%s" % _n(m["usd_per_mtok_output"]),
+        print(table([[m.get("level") or "", m["id"], "$%s" % _n(m["usd_per_mtok_input"]),
+                      "$%s" % _n(m["usd_per_mtok_output"]),
                       _usd2(m["example_usd"]) if m.get("example_usd") is not None else "",
                       "open weights" if m.get("open_weights") else ""] for m in p.models],
                     ["level", "model", "1M read", "1M written", label, ""], right={2, 3, 4}))
         print()
-        print("* the level's default (--judge economy, quick, balanced or thorough).")
+        print("Pass the level as --judge: economy, quick (the default), balanced or thorough.")
     else:
-        print("Model prices are unavailable right now; billed runs wait until they are known.")
+        print("Level prices are unavailable right now; billed runs wait until they are known.")
     if ex:
         print("Example: %d documents of about %d words, %d rounds = %d comparisons on %s: about %s, at most %s."
-              % (ex["items"], ex["words_per_item"], ex["rounds"], ex["calls"], ex["model"], _usd2(ex["expected_usd"]),
-                 _usd2(ex["max_usd"])))
+              % (ex["items"], ex["words_per_item"], ex["rounds"], ex["calls"], _example_level(p, ex["model"]),
+                 _usd2(ex["expected_usd"]), _usd2(ex["max_usd"])))
     print()
-    line = ("Any other model runs on your own OpenRouter key on the Subscription, with no usage fee from us; on your own "
-            "machine, supposing rank with your key is free.")
+    line = "Any other model runs on this machine with your own OpenRouter key: supposing rank ... --judge <model id>."
     if p.min_topup_usd:
         line += " Credit is added in whole dollars, from %s; $1 buys $1 of credit." % usd(p.min_topup_usd)
     print(line)
     return OK
+
+
+def _example_level(p: Any, model: str) -> str:
+    """The worked example's judge as its level: quick (anthropic/claude-haiku-5.5)."""
+    level = next((m.get("level") for m in p.models if m["id"] == model and m.get("level")), None)
+    return "%s (%s)" % (level, model) if level else model
 
 
 def _n(x: float) -> str:

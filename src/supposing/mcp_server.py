@@ -44,7 +44,7 @@ from pydantic import BaseModel, Field
 
 from . import __version__, present, samples
 from . import ranking as rk
-from .cloud import JUDGE_HELP, AsyncClient, CloudError, JudgeError, parse_judge, read_folder, resolve
+from .cloud import AsyncClient, CloudError, JudgeError, parse_judge, read_folder, resolve
 from .mcp_sim import SIM_INSTRUCTIONS, CloudSimBackend, NoKeySimBackend, SimBackend, register_sim_tools
 from .providers import ProviderError, make_provider
 from .report import shortfalls, summarize
@@ -96,7 +96,7 @@ class RunSpec:
     dataset_id: str
     rubric: str
     name: str | None = None
-    judge: str | None = None  # quick, balanced, thorough, an OpenRouter model id, mock or claude_cli
+    judge: str | None = None  # a level; locally also an OpenRouter model id, mock or claude_cli
     max_cost_usd: float | None = None
     options: dict[str, Any] = field(default_factory=dict)  # the ranking's own: rounds, top_n, ...
     ephemeral: bool = False  # a one-off: kept out of the web app's lists
@@ -373,7 +373,10 @@ class Item(BaseModel):
 Rubric = Annotated[str, Field(min_length=1, max_length=20000, description=(
     "What makes one text better than another, in a sentence or short paragraph. Say what to ignore too, "
     "e.g. 'Which is clearest to a new user? Ignore length.'"))]
-JudgeArg = Annotated[Optional[str], Field(description="The judge: " + JUDGE_HELP)]
+JudgeArg = Annotated[Optional[str], Field(description=(
+    "The judge level: economy, quick (the default), balanced or thorough, one model each. Only in local mode (no "
+    "API key) also any OpenRouter model id such as anthropic/claude-opus-5.5 (OPENROUTER_API_KEY), mock (free, "
+    "made-up verdicts) or claude_cli (your Claude subscription)."))]
 BothOrders = Annotated[bool, Field(description=(
     "Judge every pair twice, once in each order. Twice the cost; adds the order check."))]
 RubricOrSample = Annotated[Optional[str], Field(min_length=1, max_length=20000, description=(

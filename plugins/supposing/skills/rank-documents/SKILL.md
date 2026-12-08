@@ -25,7 +25,7 @@ Keep the rubric to what to prefer. The audience and situation go in `context`; p
 
 - `mock`: free, made-up verdicts, for trying the flow. Its order means nothing: never present a mock ranking as a finding.
 - `claude_cli`: the user's Claude subscription, on this machine only (server started with `--local`, or with no saved key).
-- `quick` (the default), `balanced`, `thorough`: models paid per call, on the user's own OpenRouter key locally or on their Supposing credit in the cloud.
+- `quick` (the default), `economy`, `balanced`, `thorough`: levels, one model each, paid per call: on the user's own OpenRouter key locally, or from their Supposing credit in the cloud. Locally, any OpenRouter model id works too; the cloud takes a level only.
 
 Start with `quick`. Change the rubric before changing the model.
 
@@ -51,8 +51,8 @@ Start the run, call `get_run` until the status is `done`, then `get_results`.
 ## Without the MCP tools
 
 ```sh
-uvx supposing==0.8.0 rank <folder> --rubric "<what to prefer>" --judge mock --json      # free trial
-uvx supposing==0.8.0 rank <folder> --rubric rubric.md --dry-run                          # the estimate, nothing spent
+uvx supposing==0.9.0 rank <folder> --rubric "<what to prefer>" --judge mock --json      # free trial
+uvx supposing==0.9.0 rank <folder> --rubric rubric.md --dry-run                          # the estimate, nothing spent
 ```
 
 Docs: https://rank.supposing.app/docs/guides/rank-documents-with-an-llm.md

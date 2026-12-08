@@ -30,7 +30,7 @@ from .cli.output import CliError
 from .cli.sim import DEFAULT_POPULATION, SIM_TOOLS
 from .cli.simtext import caution_lines, estimate_line, result_lines, status_line
 from .cloud import AsyncClient, CloudError
-from .cloud.sim import money_text
+from .cloud.sim import money_text, source_words
 
 DEFAULT_CAP_USD = 1.0
 POLL_SECONDS = 0.5
@@ -41,7 +41,9 @@ Simulations: how would these people respond to this? A population (segments of p
 own) is asked a question or shown material, and the result says how each segment responds, beside the population \
 asked as one group, with the range between repeats and cautions.
 
-- list_populations first: library populations are ready to use; create_population makes your own.
+- list_populations first: library populations are ready to use; create_population makes your own, \
+import_population makes one from rows of real customers (each row a persona), add_personas adds people you know. \
+Segments give the numbers; personas are the voices.
 - ask_population (a chat: a few people of each segment answer in their own words; chat_id asks them more), \
 run_survey (one question or a questionnaire, with shares you can quote), test_variants (which headline or ad wins), \
 get_reactions (what people make of a page, an ad or a message), run_experiment (one offer at several prices). \
@@ -66,6 +68,10 @@ class SimBackend(Protocol):
 
     async def populations(self) -> list[dict[str, Any]]: ...
     async def create_population(self, body: dict[str, Any]) -> dict[str, Any]: ...
+    async def import_population(self, body: dict[str, Any]) -> dict[str, Any]: ...
+    async def add_personas(self, population_id: str, body: dict[str, Any]) -> dict[str, Any]: ...
+    async def update_persona(self, population_id: str, persona_id: str, fields: dict[str, Any]) -> dict[str, Any]: ...
+    async def remove_persona(self, population_id: str, persona_id: str) -> None: ...
     async def estimate(self, spec: dict[str, Any], population: Any, model: str | None,
                        max_cost_usd: float | None) -> dict[str, Any]: ...
     async def create(self, spec: dict[str, Any], population: Any, model: str | None, max_cost_usd: float | None,
@@ -75,18 +81,16 @@ class SimBackend(Protocol):
     async def calls(self, simulation_id: str) -> list[dict[str, Any]]: ...
     async def cancel(self, simulation_id: str) -> dict[str, Any]: ...
     async def chat_estimate(self, text: str, chat_id: str | None, population: Any,
-                            model: str | None) -> dict[str, Any]: ...
+                            model: str | None, segment_ids: list[str] | None = None) -> dict[str, Any]: ...
     async def chat_create(self, population: Any, model: str | None) -> dict[str, Any]: ...
-    async def chat_send(self, chat_id: str, text: str) -> dict[str, Any]: ...
+    async def chat_send(self, chat_id: str, text: str, segment_ids: list[str] | None = None) -> dict[str, Any]: ...
     async def chat_message(self, chat_id: str, message_id: str) -> dict[str, Any]: ...
 
 
 def _summary(p: dict[str, Any]) -> dict[str, Any]:
-    src = p.get("source") or {}
     return {"id": p["id"], "name": p.get("name") or "", "description": p.get("description") or "",
             "segments": [s.get("name") for s in p.get("segments") or []] or p.get("n_segments"),
-            "library": bool(p.get("library")), "validated": p.get("validated"),
-            "source": src.get("dataset") or src.get("kind")}
+            "library": bool(p.get("library")), "source": source_words(p)}
 
 
 # --- cloud --------------------------------------------------------------------------------------------------------
@@ -109,6 +113,22 @@ class CloudSimBackend:
 
     async def create_population(self, body: dict[str, Any]) -> dict[str, Any]:
         return (await self._do(self.c.populations.create(body))).raw
+
+    async def import_population(self, body: dict[str, Any]) -> dict[str, Any]:
+        b = dict(body)
+        return (await self._do(self.c.populations.import_table(b.pop("rows"), b.pop("by"), b.pop("name"), **b))).raw
+
+    async def add_personas(self, population_id: str, body: dict[str, Any]) -> dict[str, Any]:
+        return (await self._do(self.c.populations.add_personas(population_id, body.get("personas"),
+                                                               rows=body.get("rows"),
+                                                               segment_column=body.get("segment_column"),
+                                                               named_by=body.get("named_by")))).raw
+
+    async def update_persona(self, population_id: str, persona_id: str, fields: dict[str, Any]) -> dict[str, Any]:
+        return (await self._do(self.c.populations.update_persona(population_id, persona_id, **fields))).raw
+
+    async def remove_persona(self, population_id: str, persona_id: str) -> None:
+        await self._do(self.c.populations.remove_persona(population_id, persona_id))
 
     async def estimate(self, spec: dict[str, Any], population: Any, model: str | None,
                        max_cost_usd: float | None) -> dict[str, Any]:
@@ -134,15 +154,15 @@ class CloudSimBackend:
         return (await self._do(self.c.simulations.cancel(simulation_id))).raw
 
     async def chat_estimate(self, text: str, chat_id: str | None, population: Any,
-                            model: str | None) -> dict[str, Any]:
+                            model: str | None, segment_ids: list[str] | None = None) -> dict[str, Any]:
         return (await self._do(self.c.chats.estimate(text, chat_id=chat_id, population=population,
-                                                     model=model))).raw
+                                                     model=model, segment_ids=segment_ids))).raw
 
     async def chat_create(self, population: Any, model: str | None) -> dict[str, Any]:
         return (await self._do(self.c.chats.create(population, model=model))).raw
 
-    async def chat_send(self, chat_id: str, text: str) -> dict[str, Any]:
-        return (await self._do(self.c.chats.send(chat_id, text, wait=False))).raw
+    async def chat_send(self, chat_id: str, text: str, segment_ids: list[str] | None = None) -> dict[str, Any]:
+        return (await self._do(self.c.chats.send(chat_id, text, wait=False, segment_ids=segment_ids))).raw
 
     async def chat_message(self, chat_id: str, message_id: str) -> dict[str, Any]:
         return (await self._do(self.c.chats.message(chat_id, message_id))).raw
@@ -162,6 +182,7 @@ class NoKeySimBackend:
                               NO_KEY_HINT)
 
     populations = create_population = estimate = create = get = list = calls = cancel = _refuse
+    import_population = add_personas = update_persona = remove_persona = _refuse
     chat_estimate = chat_create = chat_send = chat_message = _refuse
 
 
@@ -207,7 +228,8 @@ def chat_text(chat_id: str, msg: dict[str, Any]) -> tuple[str, str]:
         leans += ["- %s (%d%% of the population): %s" % (s["name"], round(100 * float(s.get("weight") or 0)),
                                                          LEAN_WORDS.get(s["lean"]["label"], s["lean"]["label"]))
                   for s in segs if s.get("lean")]
-        parts.append("Leans, each from a few people (relay them as leans, not as shares to quote):\n" + "\n".join(leans))
+        parts.append("Leans, each the model's own estimate for the group (relay them as leans, not as shares to "
+                     "quote):\n" + "\n".join(leans))
     for s in segs:
         people = ["- %s%s: \"%s\"" % (p.get("who"), " (%s)" % p["stance"] if p.get("stance") else "", p.get("says"))
                   for p in s.get("people") or []]
@@ -223,7 +245,7 @@ def chat_text(chat_id: str, msg: dict[str, Any]) -> tuple[str, str]:
 
 def _too_dear(est: dict[str, Any], cap: float, call: str) -> CallToolResult | None:
     """The estimate, and nothing started, when the most it can cost is above the cap. An estimate with no maximum
-    (a model on the workspace's own key) is capped call by call as it runs."""
+    (a model whose price is not known) is capped call by call as it runs."""
     top = (est.get("cost_usd") or {}).get("max")
     if top is None or top <= cap + 1e-9:
         return None
@@ -245,7 +267,7 @@ def _round_up(usd: float) -> str:
 
 # --- tools ----------------------------------------------------------------------------------------------------------
 ModelArg = Annotated[Optional[str], Field(description=(
-    "The model: quick, economy, balanced, thorough, or an OpenRouter model id; left out, the level the type is "
+    "The model level: quick, economy, balanced or thorough, one model each; left out, the level the type is "
     "made for, which the estimate names (balanced for Experiment, quick for the rest). Economy halves real "
     "differences between groups: use quick or above for differences you act on."))]
 PopulationArg = Annotated[Optional[str], Field(description=(
@@ -265,8 +287,8 @@ RepeatsArg = Annotated[Optional[int], Field(ge=2, le=10, description=(
     "repeats, a "
     "tighter range, more calls."))]
 SimId = Annotated[UUID, Field(description="The simulation_id a simulation tool returned.")]
-TypeArg = Annotated[str, Field(description="The simulation type: ask, survey, variants, reactions, experiment, market "
-                               "or population.")]
+TypeArg = Annotated[str, Field(description="The simulation type: survey, variants, reactions, experiment, market "
+                               "or population. A chat is ask_population.")]
 
 
 class SegmentArg(BaseModel):
@@ -276,6 +298,18 @@ class SegmentArg(BaseModel):
                                  "default equal).")
     facts: list[str] | None = Field(default=None, max_length=20, description="Plain facts known about the group, "
                                     "e.g. '62% rent'.")
+
+
+class PersonaArg(BaseModel):
+    name: str | None = Field(default=None, max_length=200, description="Who they are in a few words, e.g. 'Dana, "
+                             "41, runs a bakery'.")
+    segment: str | None = Field(default=None, max_length=200, description="The segment's id or name (leave out for a "
+                                "population without segments).")
+    description: str | None = Field(default=None, max_length=4000, description="What you know about them, in words.")
+    attitude: str | None = Field(default=None, max_length=200, description="enthusiast, pragmatist, sceptic, "
+                                 "indifferent, or your own words.")
+    attributes: dict[str, str | int | float | bool | None] | None = Field(default=None, description=(
+        "What you know as fields, e.g. {'plan': 'Pro', 'orders': 12}: the columns of a customer's row."))
 
 
 class QuestionArg(BaseModel):
@@ -422,8 +456,8 @@ def register_sim_tools(mcp: MCPServer, backend: SimBackend | Callable[[Context],
 
     @tool("list_populations", "List populations", READ)
     async def list_populations(ctx: Context) -> CallToolResult:
-        """The populations you can simulate: the starter library (ids library:<id>, each saying where it comes
-        from and whether it was validated against real people) and your own.
+        """The populations you can simulate: the starters (ids library:<id>) and your own, each with where it
+        comes from.
 
         Free and instant. Pass an id as population to ask_population, run_survey, test_variants, get_reactions or
         run_experiment. None fits? create_population makes one from segments you describe, or pass a one-line
@@ -458,6 +492,80 @@ def register_sim_tools(mcp: MCPServer, backend: SimBackend | Callable[[Context],
                        % (saved["id"], saved.get("name"), len(saved.get("segments") or []) or saved.get("n_segments")
                           or 0, saved["id"]), {"population": _summary(saved)})
 
+    @tool("import_population", "Import customers as a population", WRITE)
+    async def import_population(
+        ctx: Context,
+        name: Annotated[str, Field(min_length=1, max_length=200, description="A name, e.g. 'Our customers'.")],
+        rows: Annotated[list[dict[str, Any]], Field(min_length=1, max_length=50000, description=(
+            "One object per real person (a CRM export, survey respondents, interviewees): column to value."))],
+        by: Annotated[list[str], Field(min_length=1, max_length=2, description=(
+            "The one or two columns that make the segments, e.g. ['plan']; a column of numbers is cut into bins."))],
+        personas: Annotated[bool, Field(description=(
+            "Keep each row as a persona you own (at most 500, spread over the segments): the voices in "
+            "ask_population, get_reactions and run_survey."))] = True,
+        named_by: Annotated[str | None, Field(description="The column that names each person (default: one called "
+                                              "name, first name, customer...).")] = None,
+    ) -> CallToolResult:
+        """Make a population from rows of real people: segments from the by columns, weighted by their real row
+        counts, with the facts that set each apart, and each row a persona you own.
+
+        Free: no model is called. The segments give the numbers (shares come from them); the personas speak.
+        Returns its id; pass it as population.
+        """
+        saved = await call(be(ctx).import_population(_clean({"name": name, "rows": rows, "by": by,
+                                                             "personas": personas, "named_by": named_by})))
+        return _result("Imported population %s (%s): %d segments, %d personas. Pass population=\"%s\" to a "
+                       "simulation tool." % (saved["id"], saved.get("name"), len(saved.get("segments") or []),
+                                              len(saved.get("personas") or []), saved["id"]),
+                       {"population": _summary(saved), "n_personas": len(saved.get("personas") or [])})
+
+    @tool("add_personas", "Add personas", WRITE)
+    async def add_personas(
+        ctx: Context,
+        population_id: Annotated[str, Field(description="A population from list_populations (one of yours).")],
+        personas: Annotated[list[PersonaArg] | None, Field(max_length=500, description=(
+            "People you know, written out; each needs a description or attributes."))] = None,
+        rows: Annotated[list[dict[str, Any]] | None, Field(max_length=500, description=(
+            "Or rows of a table, one persona per row, every column an attribute."))] = None,
+        segment_column: Annotated[str | None, Field(description="With rows: the column naming each row's segment "
+                                                    "(its id or name).")] = None,
+    ) -> CallToolResult:
+        """Add your own people (real customers, interviewees) to a population: they become the voices in
+        ask_population, get_reactions and run_survey. Segments still give the numbers.
+
+        Free. For generated people like them, run_simulation with type 'population', spec {'fill': 3} (or
+        {'fill': {'<segment>': 3}}) and this population: they are added marked generated (costs model calls).
+        """
+        body = _clean({"personas": [_clean(p.model_dump()) for p in personas or []] or None, "rows": rows,
+                       "segment_column": segment_column})
+        saved = await call(be(ctx).add_personas(population_id, body))
+        return _result("%s now has %d personas." % (saved.get("name"), len(saved.get("personas") or [])),
+                       {"population": _summary(saved), "personas": saved.get("personas") or []})
+
+    @tool("edit_persona", "Edit or remove a persona", WRITE)
+    async def edit_persona(
+        ctx: Context,
+        population_id: Annotated[str, Field(description="The population (one of yours).")],
+        persona_id: Annotated[str, Field(description="The persona's id, from the population's personas.")],
+        change: Annotated[PersonaArg | None, Field(description="The fields to change; attributes replace the "
+                                                   "old ones.")] = None,
+        remove: Annotated[bool, Field(description="Remove the persona instead.")] = False,
+    ) -> CallToolResult:
+        """Change one persona's name, segment, description, attitude or attributes, or remove it from the population.
+
+        Free: no model is called. Persona ids are in the population (list_populations, then the population's
+        personas, or the result of add_personas). Simulations already run keep the population as it was.
+        """
+        if remove:
+            await call(be(ctx).remove_persona(population_id, persona_id))
+            return _result("Removed persona %s." % persona_id, {"removed": persona_id})
+        fields = _clean(change.model_dump()) if change else {}
+        if not fields:
+            return _result("Nothing to change: pass change with a field, or remove=true.", {"changed": None})
+        saved = await call(be(ctx).update_persona(population_id, persona_id, fields))
+        p = next((x for x in saved.get("personas") or [] if x.get("id") == persona_id), None)
+        return _result("Changed persona %s." % persona_id, {"persona": p})
+
     @tool("ask_population", "Ask a population", WRITE)
     async def ask_population(
         message: Annotated[str, Field(min_length=1, max_length=4000, description=(
@@ -469,14 +577,19 @@ def register_sim_tools(mcp: MCPServer, backend: SimBackend | Callable[[Context],
             "far as their context. Leave out to start a new chat."))] = None,
         population: PopulationArg = None,
         model: Annotated[str | None, Field(description=(
-            "For a new chat: quick (default), economy, balanced, thorough, or an OpenRouter model id. A chat keeps "
+            "For a new chat, the model level: quick (default), economy, balanced or thorough. A chat keeps "
             "its model."))] = None,
+        segment_ids: Annotated[list[str] | None, Field(max_length=12, description=(
+            "Ask only these segments, by id (a population's segments[].id, from list_populations or an earlier "
+            "reply's segments). Leave out to ask every segment. Fewer segments cost less; there is then no "
+            "whole-population lean."))] = None,
         max_cost_usd: CapArg = DEFAULT_CAP_USD,
         wait_seconds: WaitArg = 60,
         estimate_only: EstimateOnly = False,
     ) -> CallToolResult:
         """Ask a population in plain words, as a chat: a few people of each segment answer in their own voice, and
-        on a yes/no question each segment's lean is given beside the whole population's.
+        on a yes/no question each segment's lean (the model's own estimate for the group) is given beside the whole
+        population's. Pass segment_ids to ask only some segments.
 
         Use it for a quick read and the reasons behind it; pass the chat_id it returns to ask the same people a
         follow-up. Leans come from a handful of people: for shares you can quote, use run_survey. Each message costs
@@ -493,7 +606,7 @@ def register_sim_tools(mcp: MCPServer, backend: SimBackend | Callable[[Context],
         elif population is not None or model is not None:
             raise ToolError("A chat keeps the population and the model it started with: leave out population and "
                             "model, or leave out chat_id to start a new chat.")
-        est = await call(backend.chat_estimate(message, chat, pop, model))
+        est = await call(backend.chat_estimate(message, chat, pop, model, segment_ids))
         if estimate_only:
             return _result("Estimate: %s. Nothing was sent; call ask_population again with estimate_only=false to "
                            "send it." % estimate_line(est) + present.blocked_line(est), {"estimate": est})
@@ -505,7 +618,7 @@ def register_sim_tools(mcp: MCPServer, backend: SimBackend | Callable[[Context],
             raise ToolError(present.error_text(str(b.get("code")), str(b.get("message") or ""), b.get("hint")))
         if chat is None:
             chat = str((await call(backend.chat_create(pop, model)))["id"])
-        msg = await call(backend.chat_send(chat, message))
+        msg = await call(backend.chat_send(chat, message, segment_ids))
         deadline = time.monotonic() + wait_seconds
         while msg.get("status") not in FINISHED and time.monotonic() < deadline:
             await asyncio.sleep(POLL_SECONDS)
@@ -629,9 +742,8 @@ def register_sim_tools(mcp: MCPServer, backend: SimBackend | Callable[[Context],
         """Compare one offer in several scenarios (prices, plans, offers): the share saying yes under each, by
         segment, the difference from the first scenario, and the set of scenarios that could be best.
 
-        One call per segment and repeat judges every scenario at once, so it is cheap (about 10 calls). Directions
-        between prices were right in our tests, but demand falls faster than in reality, and it does not pick the
-        best price: it names a best scenario only when its range clears every other.
+        One call per segment and repeat judges every scenario at once, so it is cheap (about 10 calls). It names a
+        best scenario only when it leads every other beyond the run's noise, on share or revenue alike.
         """
         spec = _clean({"type": "experiment", "offer": offer, "decision": decision, "objective": objective,
                        "scenarios": [_clean(s.model_dump()) for s in scenarios], "context": context,
@@ -643,8 +755,8 @@ def register_sim_tools(mcp: MCPServer, backend: SimBackend | Callable[[Context],
         ctx: Context,
         type: TypeArg,
         spec: Annotated[dict[str, Any], Field(description=(
-            "The type's spec, without type, as the HTTP API's spec field takes it (e.g. for ask: {question, "
-            "options})."))],
+            "The type's spec, without type, as the HTTP API's spec field takes it (e.g. for survey: {questions: "
+            "[{text, options}]})."))],
         population: PopulationArg = None,
         model: ModelArg = None,
     ) -> CallToolResult:
@@ -714,13 +826,13 @@ def register_sim_tools(mcp: MCPServer, backend: SimBackend | Callable[[Context],
         ctx: Context,
         simulation_id: SimId,
         include_calls: Annotated[bool, Field(description=(
-            "Also return every model call with its reply: the evidence behind every number."))] = False,
+            "Also return every reply behind the result: who answered and what they said."))] = False,
     ) -> CallToolResult:
         """A simulation's status and, once it has one, its result: the sentence, the cautions and the numbers.
 
         Use it when a simulation tool handed back a simulation_id before finishing (its wait_seconds ran out):
-        call it again every 10 to 30 seconds until status is done. include_calls=true adds every model call and
-        its reply, the evidence behind each number. Free and instant: it reads, and spends nothing.
+        call it again every 10 to 30 seconds until status is done. include_calls=true adds every reply behind the
+        result: who answered and what they said. Free and instant: it reads, and spends nothing.
         """
         backend = be(ctx)
         sim = await call(backend.get(str(simulation_id)))

@@ -151,7 +151,7 @@ class FakeAPI:
                                                         "runs_per_month": 50},
                                              "subscription": None, "upgrade_url": "https://app.test/billing?upgrade=1"})
         if parts == ["settings"]:
-            return httpx.Response(200, json={"has_openrouter_key": False, "platform_key_available": False,
+            return httpx.Response(200, json={"platform_key_available": False,
                                              "providers": self.providers, "paid_by": "credit"})
         if parts == ["imports"] and m == "POST":
             text = _multipart_file(req)
@@ -258,11 +258,8 @@ class FakeAPI:
                    "cost_usd": {"per_call": PRICE, "expected": None,
                                 "min": 0.01 if "dataset_id" in req.url.params else None,
                                 "max": 0.05 if "dataset_id" in req.url.params else None}}
-                  for k in ("quick", "balanced", "thorough")]
-            other = {**lv[0], "id": "openai/gpt-6-luna", "kind": "openrouter", "default": False, "name": "GPT-6 Luna",
-                     "level": None, "recommended": False,
-                     "zdr": False, "available": False, "unavailable_reason": "not_in_catalogue", "action": "own_key"}
-            return httpx.Response(200, json={"data": [*lv, other], "next_cursor": None})
+                  for k in ("economy", "quick", "balanced", "thorough")]
+            return httpx.Response(200, json={"data": lv, "next_cursor": None})
         if parts == ["runs", "estimate"]:
             n = len(self.datasets[body["dataset_id"]]["items"])
             billed = _judge(body.get("judge"))["provider"] != "mock"
@@ -284,8 +281,7 @@ class FakeAPI:
         if parts == ["runs"] and m == "POST":
             if self.refuse_runs_for_credit:
                 return _err(402, "insufficient_credit", "This run holds at most $0.05 of credit while it runs, and the balance is $0.01.",
-                            "Add credit at https://app.test/billing, or use your own OpenRouter key in Settings "
-                            "(never billed).")
+                            "Add credit at https://app.test/billing, or pick a cheaper level.")
             if body["dataset_id"] not in self.datasets:
                 return _err(404, "dataset_not_found", "Dataset not found.", "List datasets to find its id.")
             run_id = str(uuid.uuid4())

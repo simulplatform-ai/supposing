@@ -14,7 +14,7 @@ NOT_FOUND = 4
 REFUSED = 5  # the API refused the request (limits, provider unavailable, invalid input)
 UNAVAILABLE = 6  # could not reach the API, or it failed
 NEEDS_CONFIRMATION = 7  # a run would spend money and --yes was not given
-NEEDS_CREDIT = 8  # the workspace's credit doesn't cover the run: top up, lower the cost, or use your own key
+NEEDS_CREDIT = 8  # the workspace's credit doesn't cover the run: top up, lower the cost, or rank on this machine
 INTERRUPTED = 130
 
 EXIT_CODES_HELP = """exit codes:

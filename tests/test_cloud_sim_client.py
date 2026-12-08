@@ -93,6 +93,7 @@ def test_estimate_create_wait_and_read_the_result():
 
         calls = c.simulations.all_calls(sim.id)
         assert len(calls) == made["planned"] and calls[0].reply
+        assert not hasattr(calls[0], "system") and not hasattr(calls[0], "user")  # replies only (sp-9jln.516)
         shares = c.simulations.calls(sim.id, kind="shares", limit=2)
         assert len(shares.data) == 2 and shares.next_cursor and all(x.kind == "shares" for x in shares.data)
 
@@ -240,6 +241,11 @@ def test_a_chat_starts_free_then_each_message_is_answered_by_every_segment():
         assert full.message_count == 1 and full.messages[0].id == reply.id and full.people == 4
         assert full.title == Q and [s["name"] for s in full.segments][:1] == ["Deal hunters"]
         assert [c.id for c in sp.chats.list().data] == [chat.id]
+        # only some segments (sp-9jln.495): the same field on the estimate and the message
+        sp.chats.estimate("And at $12?", chat_id=chat.id, segment_ids=["deal-hunters"])
+        assert api.sim.bodies[-1] == {"chat_id": chat.id, "text": "And at $12?", "segment_ids": ["deal-hunters"]}
+        sp.chats.send(chat.id, "And at $12?", wait=False, segment_ids=["deal-hunters"])
+        assert api.sim.bodies[-1] == {"text": "And at $12?", "segment_ids": ["deal-hunters"]}
         sp.chats.delete(chat.id)
         assert sp.chats.list().data == []
         with pytest.raises(CloudError) as e:

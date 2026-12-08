@@ -559,18 +559,16 @@ class Client(_Base):
         return self.send(R.usage())
 
     def pricing(self) -> Pricing:
-        """What billed runs cost on our model key: each catalogue model's price per million tokens. Needs no API key."""
+        """What billed runs cost on our model key: each level's price per million tokens. Needs no API key."""
         return self.send(R.pricing())
 
-    def models(self, dataset_id: str | None = None, *, filter: str | None = None, q: str | None = None,
-               **run: Any) -> dict[str, Any]:
-        """The judges this workspace can pick, as one list ``{data, next_cursor}``: the catalogue by level (``kind``
-        catalogue, each level's default first and ``recommended``; ``default`` marks quick's), then on your own
-        OpenRouter key any other model (``kind`` openrouter), then mock and claude_cli (``kind`` local, local
-        development only). With a ``dataset_id`` each is priced for that run; ``run`` takes its top_n, rounds,
-        both_orders and max_cost_usd. ``filter``: suggested, zdr or cheapest. Who pays is ``settings()["paid_by"]``.
-        Pass an option's ``id`` as a run's judge."""
-        return self.send(R.models({"dataset_id": dataset_id, "filter": filter, "q": q, **run}))
+    def models(self, dataset_id: str | None = None, **run: Any) -> dict[str, Any]:
+        """The judge levels this workspace can pick, as one list ``{data, next_cursor}``: economy, quick, balanced
+        and thorough, one model each (``kind`` catalogue; ``default`` marks quick), then mock and claude_cli
+        (``kind`` local, local development only). With a ``dataset_id`` each is priced for that run; ``run`` takes
+        its top_n, rounds, both_orders and max_cost_usd. Who pays is ``settings()["paid_by"]``. Pass an option's
+        ``id`` (the level) as a run's judge."""
+        return self.send(R.models({"dataset_id": dataset_id, **run}))
 
     def open_sample(self, sample_id: str, judge: str | dict[str, Any] | None = None) -> Run:
         """A built-in sample copied into the workspace. Without a judge, its stored ranking as a finished run,
@@ -643,9 +641,8 @@ class AsyncClient(_Base):
     async def pricing(self) -> Pricing:
         return await self.send(R.pricing())
 
-    async def models(self, dataset_id: str | None = None, *, filter: str | None = None, q: str | None = None,
-                     **run: Any) -> dict[str, Any]:
-        return await self.send(R.models({"dataset_id": dataset_id, "filter": filter, "q": q, **run}))
+    async def models(self, dataset_id: str | None = None, **run: Any) -> dict[str, Any]:
+        return await self.send(R.models({"dataset_id": dataset_id, **run}))
 
     async def open_sample(self, sample_id: str, judge: str | dict[str, Any] | None = None) -> Run:
         return await self.send(R.samples_run(sample_id, judge))
@@ -764,7 +761,7 @@ class Datasets:
 
 
 class BillingApi:
-    """Prepaid credit. Runs on our model key are paid from it; runs on your own key (a Subscription feature), mock and claude_cli are not."""
+    """Prepaid credit. Runs on our model key are paid from it; mock and claude_cli (local development) are not."""
 
     def __init__(self, c: Client):
         self._c = c
@@ -782,7 +779,8 @@ class BillingApi:
         return self._c.send(R.billing_checkout(amount_usd, success_url, cancel_url))
 
     def subscribe(self) -> Checkout:
-        """A payment page for the Subscription. The plan changes once the payment is confirmed."""
+        """A payment page for the Subscription ($20 a month, shown on that page before anything is paid). The plan
+        changes once the payment is confirmed. While it is coming soon this raises CloudError billing_disabled."""
         return self._c.send(R.billing_subscribe())
 
 
@@ -805,7 +803,7 @@ class Runs:
     def create(self, dataset_id: str, rubric: str, *, type: str = "ranking", name: str | None = None,
                judge: str | dict[str, Any] | None = None, max_cost_usd: float | None = None,
                ephemeral: bool = False, **options: Any) -> Run:
-        """Start a run. ``judge`` is quick (the default), balanced, thorough, an OpenRouter model id or mock.
+        """Start a run. ``judge`` is a level: quick (the default), economy, balanced or thorough.
         ``options`` are the type's own: for a ranking, rounds, both_orders, pairing, top_n, max_chars,
         seed."""
         return self._c.send(R.runs_create(run_body(dataset_id, rubric, type=type, name=name, judge=judge,

@@ -1,8 +1,8 @@
 """Simulations and populations on the hosted API (``/v1/simulations``, ``/v1/populations``).
 
-The simulation engine runs on the Supposing API's workers, paid from the workspace's credit (or its own model key);
-this module only sends specs and reads results. A spec is a JSON object with a ``type`` (ask, survey, variants,
-reactions, experiment, market or population) and that type's fields, as the HTTP API takes it. An image in it, given
+The simulation engine runs on the Supposing API's workers, paid from the workspace's credit; this module only
+sends specs and reads results. A spec is a JSON object with a ``type`` (survey, variants, reactions, experiment,
+market or population) and that type's fields, as the HTTP API takes it. An image in it, given
 inline as ``{"media_type", "data"}`` (base64), is uploaded first (``images.upload``) and sent as ``{"id": ...}``.
 
     from supposing.cloud import Client
@@ -35,6 +35,15 @@ if TYPE_CHECKING:  # the client imports this module; these names are only for ty
     from .client import AsyncClient, Client, _Call
 
 LIBRARY_PREFIX = "library:"  # a starter population's id, as the API names it
+# Where a population comes from, in the app's words (sp-9jln.550): a starter, or how the user's own was made.
+SOURCE_WORDS = {"described": "Described by you", "generated": "Written from a brief", "table": "From a table"}
+
+
+def source_words(population: Mapping[str, Any]) -> str:
+    """"Starter" for a library population, else "Described by you", "Written from a brief" or "From a table"."""
+    if population.get("library") or str(population.get("id") or "").startswith(LIBRARY_PREFIX):
+        return "Starter"
+    return SOURCE_WORDS.get(str((population.get("source") or {}).get("kind") or ""), "Described by you")
 UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.I)
 SIM_FINISHED = FINISHED  # done | failed | canceled
 PAGE_MAX = 200  # the most rows the API sends in one page of a list
@@ -303,14 +312,13 @@ class Simulation(_Model):
 
 @dataclass
 class SimulationCall(_Model):
-    """One model call and what came back: the evidence behind every number."""
+    """One reply behind a result, who answered and what they said, and what the call cost (the prompts are not
+    returned)."""
     id: str
     key: str
     kind: str
     stage: int
     status: str
-    system: str
-    user: str
     reply: str | None
     parsed: dict[str, Any] | None
     error: str | None
@@ -322,7 +330,7 @@ class SimulationCall(_Model):
     @classmethod
     def parse(cls, d: dict[str, Any]) -> SimulationCall:
         return cls(d, str(d.get("id")), str(d.get("key") or ""), str(d.get("kind") or ""), int(d.get("stage") or 0),
-                   str(d.get("status") or ""), d.get("system") or "", d.get("user") or "", d.get("reply"),
+                   str(d.get("status") or ""), d.get("reply"),
                    d.get("parsed"), d.get("error"), d.get("prompt_tokens"), d.get("completion_tokens"),
                    d.get("cost_usd"), d.get("latency_ms"))
 
@@ -338,8 +346,9 @@ class ChatPerson:
 
 @dataclass
 class ChatLean:
-    """Where a group stands on a yes/no message, from a handful of people: a lean to draw as a bar, not a figure to
-    quote. ``label`` is yes, no, split or unsure; ``share`` is the share leaning yes, 0 to 1."""
+    """Where a group stands on a yes/no message: the model's own estimate of how many in ten of the group would say
+    yes, a lean to draw as a bar, not a figure to quote. ``label`` is yes, no, split or unsure; ``share`` is that
+    estimate, 0 to 1."""
     label: str
     share: float
 
@@ -376,8 +385,8 @@ class ChatReply:
 class ChatMessage(_Model):
     """A message and the population's replies, a segment at a time while it runs. On a yes/no message (``yes_no``)
     each segment has a lean, and ``everyone`` is the whole population's (the API's ``all``): the baseline each
-    segment's lean is read beside. ``simulation_id`` is the simulation that answered it: its calls are the
-    evidence."""
+    segment's lean is read beside (None when only some segments were asked: ``segment_ids``). ``simulation_id`` is
+    the simulation that answered it: its calls hold who answered and what they said."""
     id: str
     chat_id: str
     seq: int
@@ -392,6 +401,7 @@ class ChatMessage(_Model):
     held_usd: float
     error: RunFailure | None
     created_at: datetime | None
+    segment_ids: list[str] | None = None  # the segments asked, when only some were
 
     @property
     def finished(self) -> bool:
@@ -405,7 +415,7 @@ class ChatMessage(_Model):
                    [ChatReply.parse(x) for x in d.get("segments") or []], ChatLean.parse(d.get("all")),
                    d.get("summary"), float(money.get("spent") or 0), float(money.get("held") or 0),
                    RunFailure.parse(d["error"]) if isinstance(d.get("error"), Mapping) else None,
-                   _dt(d.get("created_at")))
+                   _dt(d.get("created_at")), list(d["segment_ids"]) if d.get("segment_ids") else None)
 
 
 @dataclass
@@ -445,12 +455,14 @@ class ChatEstimate(_Model):
     seconds: int | None
     can_send: bool
     blockers: list[dict[str, Any]]
+    model: dict[str, Any]
+    population_name: str | None
 
     @classmethod
     def parse(cls, d: dict[str, Any]) -> ChatEstimate:
         return cls(d, int(d.get("calls") or 0), dict(d.get("cost_usd") or {}), bool(d.get("billed")),
                    d.get("balance_usd"), d.get("seconds"), bool(d.get("can_send", True)),
-                   list(d.get("blockers") or []))
+                   list(d.get("blockers") or []), dict(d.get("model") or {}), d.get("population_name") or None)
 
     @property
     def max_usd(self) -> float | None:
@@ -496,8 +508,9 @@ def described(description: str, segments: Mapping[str, str | Mapping[str, Any]] 
 
 
 def api_model(model: Any) -> Any:
-    """What a simulation request sends as ``model``: a level, an OpenRouter id, mock, or ``{provider, model}`` for
-    ``"provider:model"``. None leaves the API's default (the type's level)."""
+    """What a simulation request sends as ``model``: a level (economy, quick, balanced, thorough), mock, or
+    ``{provider, model}`` for ``"provider:model"`` (local development). None leaves the API's default (the type's
+    level)."""
     if model is None or isinstance(model, Mapping):
         return dict(model) if isinstance(model, Mapping) else None
     name = str(model).strip()
@@ -511,13 +524,13 @@ def simulation_body(spec: Mapping[str, Any], *, type: str | None = None, populat
                     model: Any = None, name: str | None = None, max_cost_usd: float | None = None) -> dict[str, Any]:
     """The JSON body of ``POST /v1/simulations`` (and its estimate) from a spec: ``spec["type"]`` (or ``type``) names
     the simulation, and ``spec["population"]`` (or ``population``) is sent as ``population_id`` or ``population``.
-    ``model`` is a level (default: the type's own), an OpenRouter id, ``"provider:model"`` or ``{provider, model}``.
+    ``model`` is a level (default: the type's own), or locally ``"provider:model"`` or ``{provider, model}``.
     ``max_cost_usd`` caps what it may spend."""
     rest = dict(spec)
     kind = type or rest.pop("type", None)
     rest.pop("type", None)
     if not kind:
-        raise CloudError("A simulation spec names its type, e.g. {\"type\": \"ask\", ...}.", code="invalid_spec",
+        raise CloudError("A simulation spec names its type, e.g. {\"type\": \"survey\", ...}.", code="invalid_spec",
                          hint="Set \"type\" to one of the types `supposing sim types` lists.")
     pop = population if population is not None else rest.pop("population", None)
     rest.pop("population", None)
@@ -592,6 +605,48 @@ def _none(_: Any) -> None:
     return None
 
 
+def read_rows(source: Any) -> list[dict[str, Any]]:
+    """Rows of a table: a list of dicts as given, or read from a .csv file (a header row, then one row per person) or
+    a .json file (a list of objects, or ``{"rows": [...]}``)."""
+    import csv
+    import json as _json
+    from pathlib import Path
+
+    if isinstance(source, (str, Path)):
+        p = Path(source)
+        if p.suffix.lower() == ".json":
+            data = _json.loads(p.read_text(encoding="utf-8"))
+            data = data.get("rows") if isinstance(data, dict) else data
+            if not isinstance(data, list) or not all(isinstance(r, dict) for r in data):
+                raise ValueError("%s is not a JSON list of rows (objects)." % p.name)
+            return data
+        with p.open(newline="", encoding="utf-8-sig") as f:
+            sample = f.read(4096)
+            f.seek(0)
+            try:
+                dialect: Any = csv.Sniffer().sniff(sample, delimiters=",;\t")
+            except csv.Error:
+                dialect = csv.excel
+            return [dict(r) for r in csv.DictReader(f, dialect=dialect)]
+    return [dict(r) for r in source]
+
+
+def _import_body(rows: Any, by: str | list[str], name: str, personas: bool, named_by: str | None,
+                 description: str | None, bins: int | None, size: int | None) -> dict[str, Any]:
+    return _drop({"name": name, "rows": read_rows(rows), "by": [by] if isinstance(by, str) else list(by),
+                  "personas": personas, "named_by": named_by, "description": description, "bins": bins, "size": size})
+
+
+def _personas_body(personas: list[dict[str, Any]] | None, rows: Any, segment_column: str | None,
+                   named_by: str | None) -> dict[str, Any]:
+    return _drop({"personas": list(personas or []) or None, "rows": read_rows(rows) if rows is not None else None,
+                  "segment_column": segment_column, "named_by": named_by})
+
+
+def _drop(d: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in d.items() if v is not None}
+
+
 class _SimRequests:
     """Every simulation and population request, as data (sent by the sync and the async client alike)."""
 
@@ -618,6 +673,23 @@ class _SimRequests:
     @staticmethod
     def populations_delete(population_id: str) -> _Call[None]:
         return _call("DELETE", "/v1/populations/%s" % population_id, _none)
+
+    @staticmethod
+    def populations_import(body: dict[str, Any]) -> _Call[StoredPopulation]:
+        return _call("POST", "/v1/populations/import", StoredPopulation.parse, json=body)
+
+    @staticmethod
+    def personas_add(population_id: str, body: dict[str, Any]) -> _Call[StoredPopulation]:
+        return _call("POST", "/v1/populations/%s/personas" % population_id, StoredPopulation.parse, json=body)
+
+    @staticmethod
+    def persona_update(population_id: str, persona_id: str, fields: dict[str, Any]) -> _Call[StoredPopulation]:
+        return _call("PATCH", "/v1/populations/%s/personas/%s" % (population_id, persona_id), StoredPopulation.parse,
+                     json=fields)
+
+    @staticmethod
+    def persona_remove(population_id: str, persona_id: str) -> _Call[None]:
+        return _call("DELETE", "/v1/populations/%s/personas/%s" % (population_id, persona_id), _none)
 
     @staticmethod
     def images_upload(name: str, content: bytes) -> _Call[UploadedImage]:
@@ -693,8 +765,9 @@ class _SimRequests:
         return _call("DELETE", "/v1/chats/%s" % chat_id, _none)
 
     @staticmethod
-    def chats_send(chat_id: str, text: str) -> _Call[ChatMessage]:
-        return _call("POST", "/v1/chats/%s/messages" % chat_id, ChatMessage.parse, json={"text": text})
+    def chats_send(chat_id: str, text: str, segment_ids: list[str] | None = None) -> _Call[ChatMessage]:
+        return _call("POST", "/v1/chats/%s/messages" % chat_id, ChatMessage.parse,
+                     json={"text": text, **({"segment_ids": list(segment_ids)} if segment_ids else {})})
 
     @staticmethod
     def chats_message(chat_id: str, message_id: str) -> _Call[ChatMessage]:
@@ -715,10 +788,12 @@ def _chat_wait_timeout(chat_id: str, status: str) -> CloudError:
                       hint="The replies keep coming on the server. Read them with `supposing chats get %s`." % chat_id)
 
 
-def _chat_estimate_body(text: str, chat_id: str | None, population: Any, model: Any) -> dict[str, Any]:
+def _chat_estimate_body(text: str, chat_id: str | None, population: Any, model: Any,
+                        segment_ids: list[str] | None = None) -> dict[str, Any]:
+    only = {"segment_ids": list(segment_ids)} if segment_ids else {}
     if chat_id is not None:
-        return {"chat_id": chat_id, "text": text}
-    return {**chat_body(population, model=model), "text": text}
+        return {"chat_id": chat_id, "text": text, **only}
+    return {**chat_body(population, model=model), "text": text, **only}
 
 
 # --- resources ------------------------------------------------------------------------------------------------------
@@ -762,6 +837,28 @@ class Populations:
         """Delete a population. Simulations made from it keep their copy."""
         self._c.send(S.populations_delete(population_id))
 
+    def import_table(self, rows: Any, by: str | list[str], name: str, *, personas: bool = True,
+                     named_by: str | None = None, description: str | None = None, bins: int | None = None,
+                     size: int | None = None) -> StoredPopulation:
+        """Save a population from rows of real people (a list of dicts, or a .csv or .json path): segments by the
+        ``by`` columns, weighted by their row counts, with the facts that set each apart; with ``personas`` each row
+        is also a persona you own (at most 500, spread over the segments). No model call."""
+        return self._c.send(S.populations_import(_import_body(rows, by, name, personas, named_by, description, bins,
+                                                              size)))
+
+    def add_personas(self, population_id: str, personas: list[dict[str, Any]] | None = None, *, rows: Any = None,
+                     segment_column: str | None = None, named_by: str | None = None) -> StoredPopulation:
+        """Add personas you own: written out (``[{"name", "segment", "description" or "attributes"}]``), or rows
+        of a table (dicts, or a .csv or .json path), one per row, in the segment ``segment_column`` names."""
+        return self._c.send(S.personas_add(population_id, _personas_body(personas, rows, segment_column, named_by)))
+
+    def update_persona(self, population_id: str, persona_id: str, **fields: Any) -> StoredPopulation:
+        """Change one persona: only the fields given (name, segment, description, attitude, attributes)."""
+        return self._c.send(S.persona_update(population_id, persona_id, fields))
+
+    def remove_persona(self, population_id: str, persona_id: str) -> None:
+        self._c.send(S.persona_remove(population_id, persona_id))
+
 
 class Images:
     """Images a simulation shows (an ad, a screenshot, a package), uploaded once and shown by id."""
@@ -781,7 +878,7 @@ class Images:
 
 class Simulations:
     """Simulations on the hosted API: estimate, create (which starts it), wait, read the result, cancel, and the
-    evidence behind every number."""
+    replies behind it: who answered and what they said."""
 
     def __init__(self, c: Client):
         self._c = c
@@ -902,22 +999,23 @@ class Chats:
 
     def create(self, population: Any, *, model: Any = None, title: str | None = None) -> Chat:
         """Start a chat with a population: an id (``library:<slug>`` or a saved one), a population dict or a
-        one-line description. ``model`` is a level (default quick) or an OpenRouter model id."""
+        one-line description. ``model`` is a level: economy, quick (the default), balanced or thorough."""
         return self._c.send(S.chats_create(chat_body(population, model=model, title=title)))
 
     def estimate(self, text: str = "Would you try this?", *, chat_id: str | None = None, population: Any = None,
-                 model: Any = None) -> ChatEstimate:
+                 model: Any = None, segment_ids: list[str] | None = None) -> ChatEstimate:
         """What a message would cost, free: in a chat (``chat_id``), or in one not started yet (``population`` and
-        ``model``, as :meth:`create` takes them)."""
-        return self._c.send(S.chats_estimate(_chat_estimate_body(text, chat_id, population, model)))
+        ``model``, as :meth:`create` takes them). ``segment_ids`` prices asking only those segments."""
+        return self._c.send(S.chats_estimate(_chat_estimate_body(text, chat_id, population, model, segment_ids)))
 
     def send(self, chat_id: str, text: str, *, wait: bool = True,
              on_progress: Callable[[ChatMessage], None] | None = None, poll_interval: float = 1.0,
-             timeout: float | None = None) -> ChatMessage:
-        """Send a message and (unless ``wait=False``) wait for every segment's replies. Holds credit up to the
-        message's most possible cost; what it does not spend comes back. ``CloudError`` ``chat_busy`` while the
-        message before it is still being answered."""
-        msg = self._c.send(S.chats_send(chat_id, text))
+             timeout: float | None = None, segment_ids: list[str] | None = None) -> ChatMessage:
+        """Send a message and (unless ``wait=False``) wait for every segment's replies. ``segment_ids`` asks only
+        those segments (ids from ``get(chat_id).segments``), one call each. Holds credit up to the message's most
+        possible cost; what it does not spend comes back. ``CloudError`` ``chat_busy`` while the message before it
+        is still being answered."""
+        msg = self._c.send(S.chats_send(chat_id, text, segment_ids))
         if not wait:
             return msg
         return self.wait(chat_id, msg.id, on_progress=on_progress, poll_interval=poll_interval, timeout=timeout)
@@ -984,6 +1082,24 @@ class AsyncPopulations:
 
     async def delete(self, population_id: str) -> None:
         await self._c.send(S.populations_delete(population_id))
+
+    async def import_table(self, rows: Any, by: str | list[str], name: str, *, personas: bool = True,
+                           named_by: str | None = None, description: str | None = None, bins: int | None = None,
+                           size: int | None = None) -> StoredPopulation:
+        return await self._c.send(S.populations_import(_import_body(rows, by, name, personas, named_by, description,
+                                                                    bins, size)))
+
+    async def add_personas(self, population_id: str, personas: list[dict[str, Any]] | None = None, *,
+                           rows: Any = None, segment_column: str | None = None,
+                           named_by: str | None = None) -> StoredPopulation:
+        return await self._c.send(S.personas_add(population_id, _personas_body(personas, rows, segment_column,
+                                                                               named_by)))
+
+    async def update_persona(self, population_id: str, persona_id: str, **fields: Any) -> StoredPopulation:
+        return await self._c.send(S.persona_update(population_id, persona_id, fields))
+
+    async def remove_persona(self, population_id: str, persona_id: str) -> None:
+        await self._c.send(S.persona_remove(population_id, persona_id))
 
 
 class AsyncImages:
@@ -1093,13 +1209,15 @@ class AsyncChats:
         return await self._c.send(S.chats_create(chat_body(population, model=model, title=title)))
 
     async def estimate(self, text: str = "Would you try this?", *, chat_id: str | None = None,
-                       population: Any = None, model: Any = None) -> ChatEstimate:
-        return await self._c.send(S.chats_estimate(_chat_estimate_body(text, chat_id, population, model)))
+                       population: Any = None, model: Any = None,
+                       segment_ids: list[str] | None = None) -> ChatEstimate:
+        return await self._c.send(S.chats_estimate(_chat_estimate_body(text, chat_id, population, model,
+                                                                       segment_ids)))
 
     async def send(self, chat_id: str, text: str, *, wait: bool = True,
                    on_progress: Callable[[ChatMessage], None] | None = None, poll_interval: float = 1.0,
-                   timeout: float | None = None) -> ChatMessage:
-        msg = await self._c.send(S.chats_send(chat_id, text))
+                   timeout: float | None = None, segment_ids: list[str] | None = None) -> ChatMessage:
+        msg = await self._c.send(S.chats_send(chat_id, text, segment_ids))
         if not wait:
             return msg
         return await self.wait(chat_id, msg.id, on_progress=on_progress, poll_interval=poll_interval,

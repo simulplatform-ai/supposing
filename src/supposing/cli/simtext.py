@@ -80,7 +80,6 @@ FLAGS = {"differs": "differs", "within_noise": "within noise"}
 
 def _closed(q: Mapping[str, Any]) -> list[str]:
     options = [str(o) for o in q.get("options") or []]
-    unreliable = q.get("segment_differences") == "unreliable"
     scale = q.get("type") == "scale"
     rows: list[list[str]] = []
 
@@ -95,8 +94,7 @@ def _closed(q: Mapping[str, Any]) -> list[str]:
     if q.get("undivided") and segments:
         row("asked as one group", q["undivided"])
     for s in segments:
-        flag = "probably invented" if unreliable and s.get("flag") == "differs" else FLAGS.get(s.get("flag"), "")
-        row("%s (%s)" % (s.get("name") or s.get("id"), pct(s.get("weight"))), s, flag)
+        row("%s (%s)" % (s.get("name") or s.get("id"), pct(s.get("weight"))), s, FLAGS.get(s.get("flag"), ""))
     header = ["", *options, *(["mean"] if scale else []), ""]
     out = [str(q.get("text") or q.get("id")), _indent(table(rows, header, right=set(range(1, len(header) - 1))))]
     notes = []
@@ -179,9 +177,7 @@ def _experiment(result: Mapping[str, Any]) -> list[str]:
     for s in result.get("scenarios") or []:
         vs = s.get("vs_reference") or {}
         diff = "%s %s" % (_points(vs.get("difference")), FLAGS.get(str(vs.get("flag")), "")) if vs else "reference"
-        # One price ahead in both readings is still never named best (sp-9jln.110).
-        mark = ("only one that could be best" if s.get("id") == result.get("leads_at_both") else
-                "could be best" if s.get("could_be_best") else "")
+        mark = ("best" if s.get("id") == result.get("best") else "could be best" if s.get("could_be_best") else "")
         rows.append([str(s.get("name") or s.get("id")), pct(s.get("share")), _span(s.get("range")), diff.strip(),
                      *([_money_int(s.get("objective"))] if revenue else []), mark])
     per = result.get("per")
@@ -310,16 +306,11 @@ def _market(r: Mapping[str, Any]) -> list[str]:
     if offer and all(cs.get("mean") is not None for _, cs in shares):
         out.append("  %s's share of customers at the end: %s." % (names.get(offer, offer), "; ".join(
             "%s %s (%s)" % (sc.get("name") or sc["id"], pct(cs["mean"]), _span(cs.get("range"))) for sc, cs in shares)))
-    half = r.get("half_effect") or {}
-    halved = [(sc, ((half.get("objective") or {}).get(sc["id"]) or {}).get("customer_share") or {})
-              for sc in scenarios]
-    if offer and half and all(cs.get("mean") is not None for _, cs in halved):
-        title = {sc["id"]: str(sc.get("name") or sc["id"]) for sc in scenarios}
-        leader = half.get("leader")
-        out.append("  With every difference from \"%s\" halved: %s; %s." % (
-            title.get(half.get("reference"), half.get("reference")),
-            "; ".join("%s %s (%s)" % (title[sc["id"]], pct(cs["mean"]), _span(cs.get("range"))) for sc, cs in halved),
-            "%s leads" % title.get(leader, leader) if leader else "no scenario leads"))
+    gaps = [(sc, (sc.get("gap") or {}).get("share") or {}) for sc in scenarios[1:]]
+    if offer and gaps and all(g.get("mean") for _, g in gaps):  # paired draws: firmer than the two ranges
+        out.append("  Against \"%s\", in points: %s." % (scenarios[0].get("name") or scenarios[0]["id"], "; ".join(
+            "%s %s (%s to %s)" % (sc.get("name") or sc["id"], _points(g["mean"][-1]), _points(g["p10"][-1]),
+                                  _points(g["p90"][-1])) for sc, g in gaps)))
     note = (r.get("simulated") or {}).get("note")
     if note:
         out.append("  " + str(note))

@@ -1,6 +1,6 @@
 [project]
 name = "supposing"
-version = "0.8.0"
+version = "0.9.0"
 description = "Open-source document ranking with LLM judges and confidence intervals, and the clients of the hosted Supposing simulation API."
 readme = "README.md"
 license = "Apache-2.0"
@@ -36,7 +36,7 @@ dependencies = [
 [project.urls]
 Homepage = "https://supposing.app"
 Documentation = "https://rank.supposing.app/docs/"
-"Simulation docs" = "https://supposing.app/docs/"
+"Simulation docs" = "https://supposing.app/docs"
 Source = "https://github.com/simulplatform-ai/supposing"
 Changelog = "https://github.com/simulplatform-ai/supposing/blob/main/CHANGELOG.md"
 Issues = "https://github.com/simulplatform-ai/supposing/issues"

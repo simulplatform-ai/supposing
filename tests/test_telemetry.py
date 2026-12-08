@@ -183,3 +183,24 @@ def test_every_level_is_reported_by_name():
                  "items": "6-20", "rounds": 8, "both_orders": False, "sample": None, "duration": "<1s",
                  "outcome": "ok"}
         assert schema.valid(event), schema.problems(event)
+
+
+def test_every_command_has_its_own_name():
+    """Each command the parser takes is in the allow-list under its own name, never sent as "other" (billing
+    subscribe was, until 0.9.0)."""
+    from supposing.cli import build_parser
+    from supposing.cli.telemetry import SILENT_COMMANDS
+
+    def subs(parser):
+        return next((a.choices for a in parser._actions if a.__class__.__name__ == "_SubParsersAction"), {})
+
+    names = []
+    for name, p in subs(build_parser()).items():
+        if name in SILENT_COMMANDS:
+            continue
+        inner = subs(p)
+        names += ["%s_%s" % (name, s) for s in inner] if inner else [name]
+        if inner and p.get_default("func") is not None and name not in names:
+            names.append(name)
+    missing = sorted(n for n in names if n not in schema.COMMANDS)
+    assert not missing, "add to telemetry_schema.COMMANDS and docs/telemetry.md: %s" % missing

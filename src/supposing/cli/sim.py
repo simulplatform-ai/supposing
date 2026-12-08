@@ -18,7 +18,16 @@ from pathlib import Path
 from typing import Any
 
 from ..cloud import Client, CloudError, resolve
-from ..cloud.sim import LIBRARY_PREFIX, UUID_RE, ChatEstimate, ChatMessage, Simulation, SimulationEstimate, described
+from ..cloud.sim import (
+    LIBRARY_PREFIX,
+    UUID_RE,
+    ChatEstimate,
+    ChatMessage,
+    Simulation,
+    SimulationEstimate,
+    described,
+    source_words,
+)
 from .output import (
     AUTH,
     NEEDS_CREDIT,
@@ -38,8 +47,10 @@ from .simtext import caution_lines, chat_lines, estimate_line, pct, result_lines
 # that walks the CLI's commands, the local MCP server's tools or the error codes in the code skips what it names
 # (docs/tests/test_docs.py); engine/tests/test_sim_cli.py checks the rule matches what is registered.
 SIM_DOCS_URL = "https://supposing.app/docs"
-SIM_COMMANDS = ("ask", "survey", "variants", "react", "experiment", "market", "populations", "sim", "chats")
-SIM_TOOLS = ("list_populations", "create_population", "ask_population", "run_survey", "test_variants",
+SIM_COMMANDS = ("ask", "survey", "variants", "react", "experiment", "market", "populations", "personas", "sim",
+                "chats")
+SIM_TOOLS = ("list_populations", "create_population", "import_population", "add_personas", "edit_persona",
+             "ask_population", "run_survey", "test_variants",
              "get_reactions", "run_experiment", "estimate_simulation", "run_simulation", "list_simulations",
              "cancel_simulation", "get_simulation")
 
@@ -52,9 +63,9 @@ def is_sim_module(path: str | Path) -> bool:
 
 DEFAULT_POPULATION = LIBRARY_PREFIX + "us-adults-age-party"  # the library's preselected starter
 LEVELS_TEXT = "quick, economy, balanced or thorough"
-MODEL_HELP = ("a level: %s (default: the level this type of simulation is made for, named in its estimate), or an "
-              "OpenRouter model id such as anthropic/claude-opus-5.5" % LEVELS_TEXT)
-MODEL_HINT = "Use --model %s, or an OpenRouter model id such as anthropic/claude-haiku-5.5." % LEVELS_TEXT
+MODEL_HELP = ("a level: %s, one model each (default: the level this type of simulation is made for, named in its "
+              "estimate)" % LEVELS_TEXT)
+MODEL_HINT = "Use --model %s: a simulation runs on a level, one model each." % LEVELS_TEXT
 
 
 # --- arguments ----------------------------------------------------------------------------------------------------
@@ -111,14 +122,15 @@ def run_flags(p: argparse.ArgumentParser, population: bool = True, repeats: bool
     g = p.add_argument_group("the simulation")
     g.add_argument("--name", help="a name for the simulation (default: the type and population)")
     g.add_argument("--detach", action="store_true", help="start it and print its id, without waiting")
-    g.add_argument("--with-calls", action="store_true", help="also show every model call and its reply (\"calls\" in "
-                   "--json): the evidence behind every number")
+    g.add_argument("--with-calls", action="store_true", help="also show every reply (\"calls\" in --json): who answered "
+                   "and what they said")
 
 
 # --- the model ----------------------------------------------------------------------------------------------------
 def parse_model(value: str | None) -> Any:
-    """--model as a simulation request sends it: None for the API's default (the type's own level), a level, an
-    OpenRouter id, or ``{provider, model}`` for ``provider:model``. A usage error says which values work."""
+    """--model as a simulation request sends it: None for the API's default (the type's own level), a level (a
+    level's model id is sent as its level), or ``{provider, model}`` for ``provider:model`` (local development). A
+    usage error says which values work: the hosted API runs a level, never another model (owner, 2026-12-07)."""
     import difflib
 
     from ..cloud.judges import LEVELS
@@ -127,8 +139,14 @@ def parse_model(value: str | None) -> Any:
         return None
     v = value.strip()
     kind, sep, chosen = v.partition(":")
-    if v in LEVELS or "/" in v or v == "mock":
+    if v in LEVELS or v == "mock":
         return v
+    level = next((k for k, m in LEVELS.items() if m == v), None)
+    if level:
+        return level
+    if "/" in v:
+        raise CliError("Simulations run on a level, not a model: %s isn't one." % v, code="invalid_model",
+                       exit_code=USAGE, hint=MODEL_HINT)
     if sep and kind and chosen.strip():
         return {"provider": kind, "model": chosen.strip()}
     near = difflib.get_close_matches(v, list(LEVELS), n=1, cutoff=0.6)
@@ -137,7 +155,7 @@ def parse_model(value: str | None) -> Any:
 
 
 def model_label(m: dict[str, Any]) -> str:
-    """quick (anthropic/claude-haiku-5.5), the OpenRouter id, or the provider and its model."""
+    """quick (anthropic/claude-haiku-5.5), a model id, or the provider and its model."""
     if m.get("level"):
         return "%s (%s)" % (m["level"], m["model"])
     if m.get("provider") in ("openrouter", None):
@@ -687,8 +705,8 @@ def cmd_sim_run(args: argparse.Namespace) -> int:
     spec = read_json(args.spec, "simulation spec")
     if not isinstance(spec, dict) or not spec.get("type"):
         raise CliError("%s is not a simulation spec: a JSON object with a \"type\"." % args.spec, code="invalid_spec",
-                       exit_code=USAGE, hint="For example {\"type\": \"ask\", \"question\": \"...\", \"options\": "
-                       "[\"Yes\", \"No\"]}.")
+                       exit_code=USAGE, hint="For example {\"type\": \"survey\", \"questions\": [{\"text\": \"...\", "
+                       "\"options\": [\"Yes\", \"No\"]}]}.")
     return execute(args, spec, default_population=False)
 
 
@@ -795,13 +813,18 @@ def cmd_ask(args: argparse.Namespace) -> int:
             chat = sp.chats.get(args.chat)
             model = chat.model
             who = chat.population_name or "the population"
-            est = sp.chats.estimate(text, chat_id=chat.id)
+            est = sp.chats.estimate(text, chat_id=chat.id, segment_ids=args.only)
             kind, population, chosen = "chat", None, None
         else:
             kind, population = _chat_population(args)
             chosen = parse_model(args.model)
             who = _who({}, kind, population)
-            est = sp.chats.estimate(text, population=population, model=chosen)
+            est = sp.chats.estimate(text, population=population, model=chosen, segment_ids=args.only)
+        # Who is asked by name with its segments (one call each), and the model, as every other estimate line says.
+        if est.population_name:
+            who = est.population_name + (" (%d segments)" % est.calls if est.calls > 1 else "")
+        if est.model.get("model") or est.model.get("provider"):
+            who += " with %s" % model_label(est.model)
         line = "%s, %s" % (who, estimate_line(est.raw))
         if est.billed and est.balance_usd is not None:
             line += "; balance $%.2f" % est.balance_usd
@@ -824,7 +847,7 @@ def cmd_ask(args: argparse.Namespace) -> int:
             chat_id, model = made.id, made.model
         else:
             chat_id = args.chat
-        sent = sp.chats.send(chat_id, text, wait=False)
+        sent = sp.chats.send(chat_id, text, wait=False, segment_ids=args.only)
         args.interrupt_hint = "The replies keep coming on the server. Read them: supposing chats get %s" % chat_id
         bar = ProgressLine()
         msg = sp.chats.wait(chat_id, sent.id, poll_interval=1.0, on_progress=lambda m: bar.update(
@@ -863,6 +886,9 @@ def cmd_chats_get(args: argparse.Namespace) -> int:
         return OK
     print("%s · %s · %s" % (chat.title, chat.population_name or chat.population_id or "a population",
                                     model_label({**chat.model, "level": chat.model.get("level")})))
+    if chat.segments:
+        print("Segments: %s (ask only some: --only <id>)" % ", ".join(
+            "%s (%s)" % (s.get("id"), s.get("name")) for s in chat.segments))
     for msg in chat.messages:
         print()
         print("> " + msg.text)
@@ -895,11 +921,10 @@ def cmd_populations_list(args: argparse.Namespace) -> int:
         emit_json({"data": rows + lib})
         return OK
     if rows:
-        print(table([[r["id"], str(r["segments"]), r["name"]] for r in rows], ["yours", "segments", "name"],
-                    right={1}))
+        print(table([[r["id"], str(r["segments"]), source_words({"source": {"kind": r["source"]}}), r["name"]]
+                     for r in rows], ["yours", "segments", "source", "name"], right={1}))
         print()
-    print(table([[r["id"], str(r["segments"]), "validated" if r["validated"] else "described", r["name"]] for r in lib],
-                ["library", "segments", "", "name"], right={1}))
+    print(table([[r["id"], str(r["segments"]), r["name"]] for r in lib], ["starter", "segments", "name"], right={1}))
     if lib:
         print()
         print("Ask them: supposing ask \"...\" --population %s" % lib[0]["id"])
@@ -913,7 +938,7 @@ def _population_for_show(args: argparse.Namespace) -> dict[str, Any]:
         return {"id": None, **body} if isinstance(body, dict) else {"id": None}
     with _client(args) as sp:
         p = sp.populations.get(ref)
-    return {"id": p.id, **p.body(), "validated": p.validated, "track_record": p.track_record}
+    return {"id": p.id, **p.body(), "library": p.library, "validated": p.validated, "track_record": p.track_record}
 
 
 def cmd_populations_get(args: argparse.Namespace) -> int:
@@ -924,13 +949,10 @@ def cmd_populations_get(args: argparse.Namespace) -> int:
     src = p.get("source") or {}
     print("%s%s" % (p.get("name") or "(no name)", "  %s" % p["id"] if p.get("id") else ""))
     print(p.get("description") or "")
-    label = src.get("dataset") or src.get("kind") or "described"
-    print("Source: %s%s%s" % (label, ", %s" % src["licence"] if src.get("licence") else "",
-                              "; validated" if p.get("validated") else
-                              "; not validated (weights are assumptions)" if src.get("kind") == "library" else ""))
-    measured = src.get("measured")
-    for line in (src.get("attribution"), src.get("weights") and "Weights: %s" % src["weights"],
-                 isinstance(measured, dict) and measured.get("summary") and "Measured: %s" % measured["summary"]):
+    print("Source: %s" % source_words(p))
+    links = "  ".join("%s: %s" % (k, src[v]) for k, v in (("Dataset", "url"), ("Paper", "paper"), ("Licence", "licence_url"))
+                      if src.get(v))
+    for line in (src.get("attribution"), links):  # a starter's: where its data came from, as the app shows it
         if line:
             print(line)
     segs = p.get("segments") or []
@@ -1014,22 +1036,149 @@ def cmd_populations_delete(args: argparse.Namespace) -> int:
 def cmd_populations_generate(args: argparse.Namespace) -> int:
     spec = _drop_none({"type": "population", "brief": read_text_arg(args.brief, "brief"),
                        "segments": _options(args.segment_names), "max_segments": args.max_segments,
-                       "per_segment": args.per_segment, "avoid": _options(args.avoid), "material": _material(args),
+                       "per_segment": args.per_segment, "material": _material(args),
                        "name": args.population_name, "size": args.size})
     return execute(args, spec, default_population=False)
 
 
 def keep_population(args: argparse.Namespace, result: dict[str, Any] | None) -> str | None:
-    """`populations generate --out FILE`: write the population the simulation made, and say how to use it."""
+    """`populations generate --out FILE`: write the population the simulation made, and say how to use it.
+    `personas more`: say where the new people went."""
     out = getattr(args, "out", None)
     pop = (result or {}).get("population") if (result or {}).get("type") == "population" else None
     if not pop:
         return None
+    done = result or {}
+    if done.get("added_to"):
+        return "Added %d personas to population %s: supposing personas list %s" % (
+            int(done.get("added_count") or 0), done["added_to"], done["added_to"])
     if out is None:
         return "Keep it: the same command with --out pop.json, then supposing populations create pop.json"
     out.write_text(json.dumps(pop, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return "Wrote %s. Edit it, then simulate it (--population %s) or save it: supposing populations create %s" % (
         out, out, out)
+
+
+def cmd_populations_import(args: argparse.Namespace) -> int:
+    rows = _rows(args.file)
+    name = args.name or args.file.stem.replace("_", " ").replace("-", " ").strip() or "Customers"
+    with _client(args) as sp:
+        saved = sp.populations.import_table(rows, args.by, name, personas=not args.no_personas,
+                                            named_by=args.named_by, description=args.description, bins=args.bins,
+                                            size=args.size)
+    if args.json:
+        emit_json(saved.raw)
+        return OK
+    print(saved.id)
+    info("Saved \"%s\": %d segments from %s rows%s. Ask them: supposing ask \"...\" --population %s"
+         % (saved.name, saved.n_segments, f"{len(rows):,}", ", %d personas, your customers" % saved.n_personas
+            if saved.n_personas else "", saved.id))
+    return OK
+
+
+def _rows(path: Path) -> list[dict[str, Any]]:
+    from ..cloud.sim import read_rows
+
+    if not path.exists():
+        raise CliError("No file %s." % path, code="usage", exit_code=USAGE)
+    try:
+        rows = read_rows(path)
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise CliError("Can't read %s: %s" % (path, exc), code="usage", exit_code=USAGE,
+                       hint="A .csv with a header row, or a .json list of objects.") from None
+    if not rows:
+        raise CliError("%s has no rows." % path, code="usage", exit_code=USAGE)
+    return rows
+
+
+def _attrs(raw: list[str] | None) -> dict[str, str] | None:
+    if not raw:
+        return None
+    out = {}
+    for item in raw:
+        k, sep, v = item.partition("=")
+        if not sep or not k.strip():
+            raise CliError("--attr is KEY=VALUE, e.g. --attr plan=Pro; got %r." % item, code="usage", exit_code=USAGE)
+        out[k.strip()] = v.strip()
+    return out
+
+
+def _persona_line(p: dict[str, Any]) -> str:
+    known = "; ".join("%s: %s" % kv for kv in (p.get("attributes") or {}).items()) if p.get("origin") == "own" else ""
+    text = " ".join(str(p.get("description") or "").split()) or known
+    return text[:90]
+
+
+def cmd_personas_list(args: argparse.Namespace) -> int:
+    with _client(args) as sp:
+        p = sp.populations.get(args.population_ref)
+    body = p.body()
+    personas = body.get("personas") or []
+    if args.json:
+        emit_json({"population": p.id, "personas": personas})
+        return OK
+    if not personas:
+        print("No personas yet. Add your customers: supposing personas add %s customers.csv --segment-column plan"
+              % p.id)
+        return OK
+    names = {s.get("id"): s.get("name") for s in body.get("segments") or []}
+    print(table([[x.get("id") or "", x.get("name") or "", names.get(x.get("segment"), ""), x.get("origin") or "",
+                  _persona_line(x)] for x in personas], ["id", "name", "segment", "origin", "about"]))
+    return OK
+
+
+def cmd_personas_add(args: argparse.Namespace) -> int:
+    if args.file is None and not (args.description or args.attrs):
+        raise CliError("Add a file of rows, or one person: --name, --segment and --description or --attr.",
+                       code="usage", exit_code=USAGE,
+                       hint="supposing personas add <population> customers.csv --segment-column plan")
+    with _client(args) as sp:
+        if args.file is not None:
+            saved = sp.populations.add_personas(args.population_id, rows=_rows(args.file),
+                                                segment_column=args.segment_column, named_by=args.named_by)
+        else:
+            one = _drop_none({"name": args.persona_name, "segment": args.segment, "description": args.description,
+                              "attitude": args.attitude, "attributes": _attrs(args.attrs)})
+            saved = sp.populations.add_personas(args.population_id, [one])
+    if args.json:
+        emit_json(saved.raw)
+    else:
+        info("%s now has %d personas. See them: supposing personas list %s" % (saved.name, saved.n_personas, saved.id))
+    return OK
+
+
+def cmd_personas_edit(args: argparse.Namespace) -> int:
+    fields = _drop_none({"name": args.persona_name, "segment": args.segment, "description": args.description,
+                         "attitude": args.attitude, "attributes": _attrs(args.attrs)})
+    if not fields:
+        raise CliError("Say what to change: --name, --segment, --description, --attitude or --attr.", code="usage",
+                       exit_code=USAGE)
+    with _client(args) as sp:
+        saved = sp.populations.update_persona(args.population_id, args.persona_id, **fields)
+    if args.json:
+        emit_json(saved.raw)
+    else:
+        info("Changed %s." % args.persona_id)
+    return OK
+
+
+def cmd_personas_remove(args: argparse.Namespace) -> int:
+    with _client(args) as sp:
+        for pid in args.persona_ids:
+            sp.populations.remove_persona(args.population_id, pid)
+    if args.json:
+        emit_json({"removed": args.persona_ids})
+    else:
+        info("Removed %s." % ", ".join(args.persona_ids))
+    return OK
+
+
+def cmd_personas_more(args: argparse.Namespace) -> int:
+    fill: Any = args.count
+    if args.only:
+        fill = {seg: args.count for seg in args.only}
+    args.population, args.segments = args.population_id, None
+    return execute(args, {"type": "population", "fill": fill}, default_population=False)
 
 
 # --- the parser -----------------------------------------------------------------------------------------------------
@@ -1057,13 +1206,16 @@ def add_commands(add: Adder) -> None:
     r.add_argument("message", help="what you ask or show them, in quotes")
     r.add_argument("--chat", "-c", metavar="ID", help="reply in a chat: its earlier messages are their context "
                    "(default: start a new chat)")
+    r.add_argument("--only", action="append", metavar="SEGMENT_ID", help="ask only this segment, by id (see "
+                   "`supposing chats get <id>` or `supposing populations get <id>`); repeat for each. Default: "
+                   "every segment")
     g = r.add_argument_group("who you talk to (a new chat)")
     g.add_argument("--population", "-p", metavar="REF", help="library:<id> (see `supposing populations list`), a "
                    "saved population's id, a .json file, or a one-line description such as \"US adults who cook at "
                    "home\" (default: %s)" % DEFAULT_POPULATION)
     g.add_argument("--segment", dest="segments", action="append", metavar="NAME=DESCRIPTION",
                    help="a segment of a described population, e.g. \"Under 35=Adults aged 18 to 34\"; repeat for each")
-    g.add_argument("--model", "-m", help="a level: %s (default quick), or an OpenRouter model id" % LEVELS_TEXT)
+    g.add_argument("--model", "-m", help="a level: %s, one model each (default quick)" % LEVELS_TEXT)
     g = r.add_argument_group("spend")
     g.add_argument("--estimate", "--dry-run", dest="estimate", action="store_true",
                    help="show the calls and the cost, then stop: nothing is spent")
@@ -1187,8 +1339,6 @@ def add_commands(add: Adder) -> None:
     r.add_argument("--segments", dest="segment_names", nargs="+", metavar="NAME", help="the segments to fill "
                    "(default: the model proposes them)")
     r.add_argument("--per-segment", type=_positive_int, help="personas per segment (default 3)")
-    r.add_argument("--avoid", nargs="+", metavar="TERM", help="terms personas must not mention (your product's own "
-                   "arguments)")
     r.add_argument("--material", metavar="TEXT|FILE|URL", help="a page or document the brief is about")
     r.add_argument("--max-segments", type=_positive_int, help="the most segments the model may propose (default 6)")
     r.add_argument("--population-name", metavar="NAME", help="the population's name (default: from the brief)")
@@ -1197,6 +1347,51 @@ def add_commands(add: Adder) -> None:
     run_flags(r, population=False, repeats=False)
     examples(r, 'supposing populations generate "US adults with a first dog, deciding whether to pay for training" '
              '--out dogs.json', "supposing ask \"Would you book a trainer?\" --population dogs.json")
+
+    r = add("import", cmd_populations_import, "a population from a table of real people (customers, respondents): "
+            "segments by a column, weights from row counts, and each row a persona you own", pops)
+    r.add_argument("file", type=Path, metavar="FILE", help="a .csv (a header row, one row per person) or a .json list")
+    r.add_argument("--by", nargs="+", required=True, metavar="COLUMN", help="the one or two columns that make the "
+                   "segments (numbers are cut into bins)")
+    r.add_argument("--name", help="its name (default: the file's)")
+    r.add_argument("--description", help="who they are, in one line")
+    r.add_argument("--no-personas", action="store_true", help="segments only: don't keep each row as a persona")
+    r.add_argument("--named-by", metavar="COLUMN", help="the column that names each person (default: one called "
+                   "name, first name, customer...)")
+    r.add_argument("--bins", type=_positive_int, help="groups a column of numbers is cut into (default 3)")
+    r.add_argument("--size", type=_positive_int, help="how many real people it stands for")
+    examples(r, "supposing populations import customers.csv --by plan",
+             "supposing ask 'Would you pay $5 more for same-day repairs?' --population <id>")
+
+    ps = add("personas", lambda a: _missing_sub(a, "personas"), "the people of a population: your own customers and "
+             "generated ones; they are the voices, the segments give the numbers").add_subparsers(
+        dest="sub", required=True, metavar="command")
+    r = add("list", cmd_personas_list, "a population's personas: id, name, segment, origin (own or generated)", ps)
+    r.add_argument("population_ref", metavar="POPULATION", help="a saved population's id, or library:<id>")
+    r = add("add", cmd_personas_add, "add your own: rows of a .csv or .json file (one persona per row), or one person "
+            "from flags", ps)
+    r.add_argument("population_id", metavar="POPULATION")
+    r.add_argument("file", type=Path, nargs="?", metavar="FILE", help="rows: customers, interviewees, respondents")
+    r.add_argument("--segment-column", metavar="COLUMN", help="with a file: the column naming each row's segment")
+    r.add_argument("--named-by", metavar="COLUMN", help="with a file: the column that names each person")
+    _persona_flags(r)
+    examples(r, "supposing personas add <population> customers.csv --segment-column plan",
+             "supposing personas add <population> --name \"Dana, 41, baker\" --segment Pro --description "
+             "\"Orders weekly; hates hidden fees\"")
+    r = add("edit", cmd_personas_edit, "change one persona: only the flags given", ps)
+    r.add_argument("population_id", metavar="POPULATION")
+    r.add_argument("persona_id", metavar="PERSONA")
+    _persona_flags(r)
+    r = add("remove", cmd_personas_remove, "remove personas by id", ps)
+    r.add_argument("population_id", metavar="POPULATION")
+    r.add_argument("persona_ids", nargs="+", metavar="PERSONA")
+    r = add("more", cmd_personas_more, "write more people like a population's own (generated; costs model calls) "
+            "and add them to it", ps)
+    r.add_argument("population_id", metavar="POPULATION")
+    r.add_argument("--count", type=_positive_int, default=3, help="how many more per segment, 1 to 8 (default 3)")
+    r.add_argument("--only", nargs="+", metavar="SEGMENT", help="only these segments (ids or names)")
+    run_flags(r, population=False, repeats=False)
+    examples(r, "supposing personas more <population> --count 2 --estimate")
 
     s = add("sim", lambda a: _missing_sub(a, "sim"), "any simulation from its JSON spec, and the simulations in your "
             "workspace").add_subparsers(dest="sub", required=True, metavar="command")
@@ -1212,10 +1407,10 @@ def add_commands(add: Adder) -> None:
     r.add_argument("--wait", action="store_true", help="follow it until it finishes")
     r.add_argument("--with-calls", action="store_true", help="also show every call and its reply")
     r = add("list", cmd_sim_list, "your workspace's simulations, newest first", s)
-    r.add_argument("--type", help="only this type (ask, survey, ...)")
+    r.add_argument("--type", help="only this type (survey, variants, ..., or chat for a chat's messages)")
     r.add_argument("--status", choices=["queued", "running", "done", "failed", "canceled"])
     r.add_argument("--limit", type=int, default=20)
-    r = add("calls", cmd_sim_calls, "a simulation's model calls and replies: the evidence behind every number", s)
+    r = add("calls", cmd_sim_calls, "a simulation's replies: who answered and what they said", s)
     r.add_argument("simulation_id")
     r.add_argument("--kind", help="only calls of this kind (shares, voice, themes, ...)")
     r.add_argument("--key", metavar="PREFIX", help="only calls whose key starts with this, e.g. shares/q1")
@@ -1232,6 +1427,15 @@ def add_commands(add: Adder) -> None:
     r.add_argument("chat_id")
     r = add("delete", cmd_chats_delete, "delete a chat and its messages", c)
     r.add_argument("chat_id")
+
+
+def _persona_flags(r: argparse.ArgumentParser) -> None:
+    r.add_argument("--name", dest="persona_name", help="who they are in a few words, e.g. \"Dana, 41, baker\"")
+    r.add_argument("--segment", help="the segment's id or name")
+    r.add_argument("--description", help="what you know about them, in words")
+    r.add_argument("--attitude", help="enthusiast, pragmatist, sceptic, indifferent, or your own words")
+    r.add_argument("--attr", dest="attrs", action="append", metavar="KEY=VALUE", help="a fact as a field, e.g. "
+                   "plan=Pro; repeat for each (replaces the persona's fields on edit)")
 
 
 def _missing_sub(args: argparse.Namespace, name: str) -> int:

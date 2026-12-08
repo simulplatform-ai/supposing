@@ -58,7 +58,7 @@ from .runner import JudgeFunction, Ranking, RunError, arank, make_judge, rank, r
 from .store import MemoryStore, RunStore, SQLiteStore
 from .text import clean_text, decode_text, html_to_text
 
-__version__ = "0.8.0"
+__version__ = "0.9.0"
 
 
 __all__ = [

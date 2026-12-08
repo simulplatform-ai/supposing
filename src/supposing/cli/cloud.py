@@ -247,9 +247,9 @@ def _unavailable_hint(sp: Client, provider: str, available: list[str]) -> str:
         except CloudError:
             payments = False
         if payments:
-            return ("Add credit (supposing billing topup <dollars>). On the Subscription you can also use your own "
-                    "OpenRouter key; on this machine, supposing rank with your key is free.")
-        return ("Payments open soon. Until then, add your own OpenRouter key in Settings to run on your own texts; "
+            return ("Add credit (supposing billing topup <dollars>), or rank on this machine with your own "
+                    "OpenRouter key: supposing rank.")
+        return ("Payments open soon. Until then, supposing rank runs on this machine with your own OpenRouter key; "
                 "`--dry-run` shows the estimate meanwhile.")
     return "Available here: %s." % ", ".join(available or ["none"])
 
@@ -337,15 +337,14 @@ def _blocker_error(sp: Client, est: Any, credit: str | None) -> CliError:
         message = ("This run holds at most %s of credit while it runs; %s." % (billing.usd(est.held_usd or 0), credit)
                    if credit else b.message)
         return CliError(message, code=b.code, exit_code=NEEDS_CREDIT,
-                        hint="Add credit, lower the cost (fewer rounds, fewer items, or a cheaper judge model), or, on "
-                        "the Subscription, your own OpenRouter key (never billed). Free on this machine: supposing "
-                        "rank.", extra=billing.topup_hint(sp))
+                        hint="Add credit, or lower the cost: fewer rounds, fewer items, or a cheaper level (--judge "
+                        "economy), or rank on this machine with your own OpenRouter key: supposing rank.",
+                        extra=billing.topup_hint(sp))
     from . import _from_cloud  # the API's code to the CLI's exit code, as for any refusal
     return _from_cloud(CloudError(b.message, code=b.code, hint=b.hint))
 
 
-REASONS = {"needs_credit": "needs credit", "not_in_catalogue": "not on credit: use your own key",
-           "payments_off": "payments open soon", "not_zero_retention": "keeps data", "no_key": "needs a key",
+REASONS = {"needs_credit": "needs credit", "payments_off": "payments open soon", "not_zero_retention": "keeps data",
            "price_unknown": "price unknown right now"}
 
 
@@ -366,14 +365,14 @@ def _num(x: float) -> str:
     return ("%.4f" % x).rstrip("0").rstrip(".") if x < 1 else "%.2f" % x
 
 
-def _catalogue_models(body: dict[str, Any], args: argparse.Namespace, paid_by: str | None) -> int:
-    """Four levels, each model at our price per million tokens read / written, open-weight models
-    marked; any other model only on your own key. GET /v1/models is one list: catalogue, other, local."""
+def _level_models(body: dict[str, Any], args: argparse.Namespace) -> int:
+    """The four levels, each one model at our price per million tokens read / written, open-weight models marked,
+    then the local judges in development. GET /v1/models is that one list."""
     rows = list(body.get("data") or [])
     default = next((o.get("level") for o in rows if o.get("default")), None) or "quick"
 
     def judge(o: dict[str, Any]) -> str:
-        return o["level"] if o.get("recommended") and o.get("level") else o["id"]
+        return o.get("level") or o["id"]
 
     def notes(o: dict[str, Any]) -> str:
         out = ["open weights"] if o.get("open_weights") else []
@@ -396,30 +395,23 @@ def _catalogue_models(body: dict[str, Any], args: argparse.Namespace, paid_by: s
                  *(["this run", "at most"] if args.dataset_id else []), "notes"],
                 right={4, 5, 6} if args.dataset_id else {4}))
     print()
-    own = paid_by == "own_key"
-    print("Pass the judge column as --judge (default %s). " % default
-          + ("On your own key any OpenRouter model works too, at its list price." if own else
-             "Any other model runs on your own OpenRouter key on the Subscription (no usage fee from us), or free "
-             "on this machine with supposing rank.")
+    print("Pass the judge column as --judge (default %s). Any other OpenRouter model runs on this machine with your "
+          "own key: supposing rank ... --judge <model id>." % default
           + ("" if args.dataset_id else " Add --dataset ID to price each for a run."))
-    if body.get("next_cursor"):
-        info("More models: narrow with --search, or use --json.")
     return OK
 
 
 def models(args: argparse.Namespace) -> int:
-    """The judges to pick from: the levels first, then any OpenRouter model, priced for a dataset."""
+    """The judge levels to pick from, each one model, priced for a dataset."""
     run: dict[str, Any] = {"rounds": args.rounds, "both_orders": args.both_orders or None}
     if args.top_n:
         run.update(top_n=args.top_n)
-    flt = "zdr" if args.zdr else "cheapest" if args.cheapest else None
     with _client(args) as sp:
-        body = sp.models(args.dataset_id, filter=flt, q=args.search, limit=args.limit, **run)
-        paid_by = None if args.json else sp.settings().get("paid_by")
+        body = sp.models(args.dataset_id, **run)
     if args.json:
         emit_json(body)
         return OK
-    return _catalogue_models(body, args, paid_by)
+    return _level_models(body, args)
 
 
 def runs_list(args: argparse.Namespace) -> int:

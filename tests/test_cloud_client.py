@@ -222,6 +222,7 @@ def test_billing_and_pricing_client():
         assert sp.billing.ledger().data[0].kind == "grant"
         assert sp.billing.checkout(25).url.startswith("https://checkout.test/")
         assert not hasattr(sp.billing, "portal")  # account settings: signed in on the web, not with a key
+        assert sp.billing.subscribe().url == "https://checkout.test/cs_sub"  # the Subscription (sp-2mt.29)
     with Client(api_url="http://fake", transport=api.transport()) as anon:  # no key: pricing is public
         p = anon.pricing()
         assert p.pricing == "catalogue" and p.models[0]["id"] == "mistralai/mistral-nemo"

@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import NoReturn
 
 from .. import __version__
-from ..cloud import JUDGE_HELP, CloudError
+from ..cloud import CloudError
 from ..rubric import Rubric
 from . import billing, cloud, local, sim, telemetry
 from .output import (
@@ -111,7 +111,10 @@ def _run_flags(p: argparse.ArgumentParser, sample_ok: bool = False) -> None:
     """Flags shared by `rank` (local) and `run` (cloud)."""
     p.add_argument("--rubric", type=_rubric, required=not sample_ok,
                    help="what the judge should prefer, in plain words, or the path of a .md or .txt file")
-    p.add_argument("--judge", help=JUDGE_HELP[:-2] + "), and for `rank` anthropic and openai_compat (with --model)")
+    p.add_argument("--judge", help="a level: quick (the default), economy, balanced or thorough, one model each. "
+                   "`rank` (on this machine) also takes any OpenRouter model id such as anthropic/claude-opus-5.5 "
+                   "(your OPENROUTER_API_KEY), mock (free, made-up verdicts), claude_cli (your Claude subscription), "
+                   "and anthropic or openai_compat (with --model)")
     p.add_argument("--model", help="the model of a claude_cli, anthropic or openai_compat judge, e.g. sonnet")
     g = p.add_argument_group("telling the judge more (supposing rank; each is optional)")
     g.add_argument("--context", metavar="TEXT|FILE", help="a brief every comparison sees, after the rubric: who the "
@@ -233,17 +236,13 @@ def build_parser() -> argparse.ArgumentParser:
     add("portal", billing.portal, "print a link to receipts, payment details and managing the Subscription", bl)
     add("subscribe", billing.subscribe, "print a payment page for the Subscription (nothing is charged until you pay)",
         bl)
-    r = add("models", cloud.models, "the judges to pick from: the levels (economy, quick, balanced, thorough), then other models")
-    r.add_argument("--dataset", dest="dataset_id", help="price each judge for a run on this dataset")
-    r.add_argument("--search", metavar="WORDS", help="only models whose id or name has these words")
-    g = r.add_mutually_exclusive_group()
-    g.add_argument("--zdr", action="store_true", help="only models whose provider keeps no data")
-    g.add_argument("--cheapest", action="store_true", help="cheapest first")
+    r = add("models", cloud.models, "the judge levels to pick from (economy, quick, balanced, thorough), one model "
+            "each, priced for a run")
+    r.add_argument("--dataset", dest="dataset_id", help="price each level for a run on this dataset")
     r.add_argument("--rounds", type=positive_int, help="price for this many rounds (default 8)")
     r.add_argument("--top-n", type=positive_int, help="price for a top-N run")
     r.add_argument("--both-orders", action="store_true", help="price for judging every pair twice")
-    r.add_argument("--limit", type=int, default=50)
-    add("pricing", billing.pricing, "what billed runs cost: each model's price per million tokens (no login needed)")
+    add("pricing", billing.pricing, "what billed runs cost: each level's price per million tokens (no login needed)")
     add("samples", local.samples, "the built-in sample datasets, for trying a ranking with no files of your own")
     add("usage", billing.usage, "this month's runs, judge calls and spend, and the credit balance")
 

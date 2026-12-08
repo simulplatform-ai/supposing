@@ -111,7 +111,7 @@ def test_paid_run_needs_yes(api, docs, capsys, monkeypatch):
         resp = real(req)
         if req.url.path == "/v1/runs/estimate":
             body = {**resp.json(), "cost_usd": {"max": 0.42, "min": 0.1, "expected": None, "per_call": None},
-                    "billed": False, "held_usd": None}  # own key
+                    "billed": False, "held_usd": None}  # unbilled, priced (our key in development)
             return type(resp)(200, json=body)
         return resp
     api.handle = priced
@@ -156,23 +156,33 @@ def test_judge_levels_model_ids_and_providers(api, docs, capsys, monkeypatch):
         code, doc = local(*flags)
         assert code == 2 and doc["error"]["code"] == "invalid_judge" and doc["error"]["hint"], flags
     monkeypatch.setenv("SUPPOSING_API_KEY", KEY)
-    run_cli(capsys, "run", str(docs), "--rubric", "x", "--judge", "balanced", "--dry-run", "--json")
-    body = json.loads(next(r for r in reversed(api.requests) if r.url.path == "/v1/runs/estimate").content)
-    assert body["judge"] == "balanced"
+    for judge in ("balanced", "anthropic/claude-sonnet-5.5"):  # a level's own model id is sent as its level
+        run_cli(capsys, "run", str(docs), "--rubric", "x", "--judge", judge, "--dry-run", "--json")
+        body = json.loads(next(r for r in reversed(api.requests) if r.url.path == "/v1/runs/estimate").content)
+        assert body["judge"] == "balanced"
     code, out, _ = run_cli(capsys, "run", str(docs), "--rubric", "x", "--judge", "anthropic", "--json")
     assert code == 2 and "supposing rank" in json.loads(out)["error"]["message"]  # local-only provider
+    # The hosted API runs a level, never another model (2026-12-07): refused before anything is uploaded.
+    sent = len(api.requests)
+    code, out, _ = run_cli(capsys, "run", str(docs), "--rubric", "x", "--judge", "openai/gpt-6-luna", "--json")
+    err = json.loads(out)["error"]
+    assert code == 2 and err["code"] == "invalid_judge" and "level" in err["message"]
+    assert "supposing rank" in err["message"] and len(api.requests) == sent
 
 
-def test_models_lists_levels_first(api, capsys, monkeypatch):
+def test_models_lists_the_levels(api, capsys, monkeypatch):
     monkeypatch.setenv("SUPPOSING_API_KEY", KEY)
-    code, out, _ = run_cli(capsys, "models", "--zdr")
-    assert code == 0 and api.models_params["filter"] == "zdr"
+    code, out, _ = run_cli(capsys, "models")
+    assert code == 0 and api.models_params == {}
     lines = out.splitlines()
-    assert [ln.split()[0] for ln in lines[1:4]] == ["quick", "balanced", "thorough"]
+    assert [ln.split()[0] for ln in lines[1:5]] == ["economy", "quick", "balanced", "thorough"]
     assert "Pass the judge column as --judge (default quick)" in out
     code, out, _ = run_cli(capsys, "models", "--dataset", "ds1", "--top-n", "3", "--json")
     assert code == 0 and [o["level"] for o in json.loads(out)["data"] if o["default"]] == ["quick"]
-    assert api.models_params == {"dataset_id": "ds1", "top_n": "3", "limit": "50"}
+    assert api.models_params == {"dataset_id": "ds1", "top_n": "3"}
+    for gone in ("--search", "--zdr", "--cheapest"):  # the API dropped q and filter (2026-12-07)
+        code, out, _ = run_cli(capsys, "models", gone, "--json")
+        assert code == 2 and json.loads(out)["error"]["code"] == "usage"
 
 
 def test_local_comparisons_with_reasons(docs, capsys, tmp_path):
@@ -543,7 +553,7 @@ def test_billing_commands(api, capsys, monkeypatch):
     assert code == 0 and "Balance $2.00" in out and "supposing billing topup <10|25|50>" in out
     assert "Plan: Pay as you go" in out and "datasets            4 of 20" in out
     assert "rankings this month 3 of 50" in out and "https://app.test/billing?upgrade=1" in out
-    code, out, err = run_cli(capsys, "billing", "subscribe")
+    code, out, err = run_cli(capsys, "billing", "subscribe")  # back at $20 a month (sp-2mt.29)
     assert code == 0 and out.strip() == "https://checkout.test/cs_sub" and "Subscription" in err
     code, out, _ = run_cli(capsys, "billing", "ledger", "--json")
     assert code == 0 and json.loads(out)["data"][0]["kind"] == "grant"
@@ -562,9 +572,22 @@ def test_billing_commands(api, capsys, monkeypatch):
     assert code == 0 and "Credit balance $2.00" in out
 
 
+def test_plan_lines_say_how_to_fix_a_failed_payment():
+    """Stripe sends no failed-payment email (lead, 2026-12-08): the CLI says it, in the grace and after it."""
+    from supposing.cli.billing import plan_lines
+
+    base = {"plan_name": "Subscription", "plan": "subscription", "limits": {}, "upgrade_url": None}
+    failing = {"status": "past_due", "grace_until": "2027-01-01T00:00:00Z", "cancel_at_period_end": False}
+    assert "update the card by 2027-01-01: supposing billing portal" in plan_lines({**base, "subscription": failing})[0]
+    lapsed = plan_lines({**base, "plan": "free", "plan_name": "Pay as you go", "subscription": failing,
+                         "upgrade_url": "https://app.test/billing?upgrade=1"})
+    assert "payment failed; update the card: supposing billing portal" in lapsed[0]
+    assert not any("subscribe" in line for line in lapsed)  # the card is the way back, not a second Subscription
+
+
 def test_pricing_needs_no_key(api, capsys):
     code, out, _ = run_cli(capsys, "pricing")
-    assert code == 0 and "mistralai/mistral-nemo *" in out and "Usage fee" not in out
+    assert code == 0 and "economy" in out and "mistralai/mistral-nemo" in out and "Usage fee" not in out
     code, out, _ = run_cli(capsys, "pricing", "--json")
     assert json.loads(out)["models"][0]["usd_per_mtok_input"] == 0.0377
 
@@ -580,9 +603,10 @@ def test_pricing_and_models_under_catalogue_pricing(api, capsys, monkeypatch):
                    "example": {"model": "anthropic/claude-haiku-5.5", "items": 40, "rounds": 8, "calls": 160,
                                "words_per_item": 500, "expected_usd": 0.0669, "max_usd": 0.19}}
     code, out, _ = run_cli(capsys, "pricing")
-    assert code == 0 and "mistralai/mistral-nemo *" in out and "$0.0377" in out and "$0.65" in out
-    assert "open weights" in out and "no usage fee from us" in out and "$1 buys $1 of credit" in out
-    assert "about $0.07, at most $0.19" in out and "Usage fee" not in out
+    assert code == 0 and "mistralai/mistral-nemo" in out and "$0.0377" in out and "$0.65" in out
+    assert "open weights" in out and "Pass the level as --judge" in out and "$1 buys $1 of credit" in out
+    assert "on quick (anthropic/claude-haiku-5.5): about $0.07, at most $0.19" in out and "Usage fee" not in out
+    assert "Subscription" not in out and "supposing rank" in out
     option = {"id": "mistralai/mistral-nemo", "name": "Mistral Nemo", "level": "economy", "recommended": True,
               "open_weights": True, "prices": {"usd_per_mtok_input": 0.0377, "usd_per_mtok_output": 0.039, "fixed": True},
               "cost_usd": {"per_call": 0.00005, "expected": None, "max": None, "min": None}, "available": True}
@@ -590,7 +614,7 @@ def test_pricing_and_models_under_catalogue_pricing(api, capsys, monkeypatch):
     api.models_body = {"data": [{**option, "kind": "catalogue", "default": False}], "next_cursor": None}
     code, out, _ = run_cli(capsys, "models")
     assert code == 0 and "economy" in out and "$0.0377 / $0.039" in out and "open weights" in out
-    assert "own OpenRouter key" in out
+    assert "Subscription" not in out and "supposing rank" in out
 
 
 def test_billed_estimate_shows_price_and_balance_after(api, docs, capsys, monkeypatch):

@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.9.0 (2026-12-08)
+
+This release follows the hosted service's changes of 2026-12-07 and 2026-12-08: Supposing Cloud runs a level, not a model, with no own OpenRouter key, and the Subscription is $20 a month plus model usage. It also adds your own customers to populations, as personas. Ranking on this machine (`supposing rank`, `rank()`, the local MCP server) is unchanged and still takes any OpenRouter model id with your own `OPENROUTER_API_KEY`. Upgrade with `uv tool upgrade supposing`, `uv add -U supposing` in a project, or `uvx supposing@0.9.0`.
+
+### Breaking
+
+- **Cloud runs take a level.** `supposing run --judge` takes `economy`, `quick`, `balanced` or `thorough` (a level's own model id is sent as its level); any other OpenRouter model id exits 2 with `invalid_judge` before anything is uploaded, and the hint points at `supposing rank`. `supposing.cloud.api_judge()` raises `JudgeError` for such a model, and `parse_judge()` takes `hosted=True` for the same check. The simulation commands' `--model` takes a level the same way (`invalid_model`).
+- **`supposing models` lists the four levels**, one model each, priced for your workspace: `--search`, `--zdr`, `--cheapest` and `--limit` are gone, as the API dropped `q` and `filter`. `Client.models()` and `AsyncClient.models()` no longer take `filter` or `q`.
+- **A simulation's calls are its replies.** `SimulationCall` has no `system` or `user`: the prompts are the engine's own and the API no longer returns them. `supposing sim calls`, `--with-calls` and the MCP tools' `include_calls` describe the calls as who answered and what they said.
+- **`supposing populations generate` has no `--avoid`**: a population no longer takes a list of words its personas must not use.
+
+### Added
+
+- **Your own customers in a population.** They are its voices; the shares still come from each segment.
+  - `supposing populations import customers.csv --by plan` makes a population from a table of real people (a .csv with a header row, or a .json list): segments from one or two columns (numbers cut into bins), weights from the row counts, and each row a persona you own. `--no-personas` keeps the segments only.
+  - `supposing personas list|add|edit|remove|more` works with a population's people. `add` takes rows from a .csv or .json file, or one person from flags (`--name`, `--segment`, `--description`, `--attitude`, `--attr KEY=VALUE`). `more` writes more people like a population's own; it costs model calls, so it shows its estimate first.
+  - Python: `Client.populations` and `AsyncClient.populations` gain `import_table`, `add_personas`, `update_persona` and `remove_persona`.
+  - MCP: `import_population`, `add_personas` and `edit_persona` (which also removes one), making fifteen simulation tools.
+- **Ask only some segments.** `supposing ask --only <segment id>` (once for each), `segment_ids=` on `Client.chats.send()` and `estimate()`, and the MCP `ask_population` tool's `segment_ids` ask only those segments, for less; there is then no whole-population lean. `ChatMessage.segment_ids` says which were asked, and `supposing chats get` lists a chat's segments with their ids.
+- **A chat's estimate names who is asked.** `ChatEstimate` has `population_name` and `model`, and `supposing ask`'s estimate line names the population and the level, as every other command's does.
+- **Market's output gives each scenario's gap from the first one** (today), in points with its range.
+
+### Changed
+
+- **The Subscription is $20 a month plus model usage**, paid from credit at the same per-level prices (it was $100 a month with your own OpenRouter key). `supposing billing subscribe` and `Client.billing.subscribe()` (sync and async) print or return its payment page, which shows the price before anything is paid; where it is not on sale the API answers `billing_disabled` and `supposing billing` shows no upgrade line. If the Subscription's payment fails, `supposing billing` says so and points at `supposing billing portal` to update the card. `supposing billing` and `supposing pricing` no longer mention your own OpenRouter key in the cloud.
+- `supposing pricing` prints the four levels with each one's model and price per million tokens, and names the worked example's level.
+- The hosted MCP tools' `judge` and `model` arguments describe the levels; the local MCP server still takes any OpenRouter model id, `mock` and `claude_cli`.
+- `supposing populations list` and `get` say where a population comes from in the app's words (`Starter`, `Described by you`, `Written from a brief`, `From a table`); the starter list has no `validated`/`described` column, and `get` no longer prints a "Measured:" line or a validation note. The MCP `list_populations` tool's `source` uses the same words and drops `validated`. The API and `StoredPopulation.validated` keep the field.
+- Tool and help text no longer quote figures from one of our studies (the `run_experiment` tool's price note).
+- A result has one reading (2026-12-08): `supposing sim` output drops the Market line "On a cautious reading (every difference … halved)" and the survey flag "not read (price)"; a segment on a buy-at-a-price question is flagged like any other. The Experiment table marks the scenario the result names `best`, and a best price is named on revenue by the same rule as any other scenario. The `run_experiment` tool's description says so.
+- **No stand-in descriptions.** A population made from a table or drafted from a brief keeps the description you give, or none: the API no longer writes one for it ("People in a table of N rows...").
+- **A chat's lean is the model's own estimate** for the group, and `ChatMessage`'s docs and the `ask_population` tool say so.
+- Telemetry names `billing subscribe`, which it counted as `other`. Nothing else it sends changes.
+- Help text and errors give a survey as the example spec, not the `ask` type the API retired in 0.8.0 (a question to a population is `supposing ask`, the chat).
+- The Claude Code plugin's privacy policy and terms are on supposing.app, one set for both products, and the package's simulation docs link is `https://supposing.app/docs`.
+
 ## 0.8.0 (2026-12-06)
 
 This release adds simulations: the package becomes the client of Supposing's hosted simulation API, from the command line, Python and MCP. Ranking is unchanged. The engine, its Python API, saved runs and the cloud commands behave as in 0.7.0, and nothing written for 0.7.0 needs changing.
